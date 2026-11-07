@@ -6,19 +6,20 @@ import { RpcClient } from './rpc/client.js';
 import { toWebSocketUrl } from './rpc/url.js';
 import { listConnections } from './storage/connections.js';
 
-async function loadWorkspaceState(client, discovery, includeModels = false) {
+const INITIAL_LOAD_TIMEOUT_MS = 30_000;
+
+async function loadWorkspaceState(client, discovery, includeModels = false, options = undefined) {
   const [conversations, folders, botsResult, tagsResult, sidebarStatus, modelCatalog] = await Promise.all([
-    client.request(METHODS.listConversations),
-    client.request(METHODS.listFolders),
-    supportsMethod(discovery, METHODS.listBots) ? client.request(METHODS.listBots) : null,
-    supportsMethod(discovery, METHODS.listTags) ? client.request(METHODS.listTags) : null,
-    supportsMethod(discovery, METHODS.sidebarStatus) ? client.request(METHODS.sidebarStatus) : null,
-    includeModels ? client.request(METHODS.models).then(normalizeModelsResult) : null,
+    client.request(METHODS.listConversations, undefined, options),
+    client.request(METHODS.listFolders, undefined, options),
+    supportsMethod(discovery, METHODS.listBots) ? client.request(METHODS.listBots, { includeData: false }, options) : null,
+    supportsMethod(discovery, METHODS.listTags) ? client.request(METHODS.listTags, undefined, options) : null,
+    supportsMethod(discovery, METHODS.sidebarStatus) ? client.request(METHODS.sidebarStatus, undefined, options) : null,
+    includeModels ? client.request(METHODS.models, undefined, options).then(normalizeModelsResult) : null,
   ]);
   return {
     conversations, folders,
     bots: botsResult?.bots ?? [],
-    botWorkState: botsResult?.workStateByBot ?? {},
     schedulerSnooze: botsResult?.schedulerSnooze ?? { active: false, mode: null, until: null },
     tags: tagsResult?.tags ?? [],
     sidebarStatus: sidebarStatus ?? {
@@ -141,8 +142,8 @@ export function App() {
       let data;
       while (token === attempt.current) {
         try {
-          discovery = validateDiscovery(await client.request(METHODS.discover));
-          data = await loadWorkspaceState(client, discovery, true);
+          discovery = validateDiscovery(await client.request(METHODS.discover, undefined, { timeoutMs: INITIAL_LOAD_TIMEOUT_MS }));
+          data = await loadWorkspaceState(client, discovery, true, { timeoutMs: INITIAL_LOAD_TIMEOUT_MS });
           break;
         } catch (error) {
           if (client.closed || !['INCOMPLETE', 'CANCELLED'].includes(error.code)) throw error;
