@@ -8,13 +8,23 @@
 - Chat search lists the 20 most recently updated threads before a query is typed and uses the object `conversations:search` payload.
 - "Archive all" in the sidebar Working group, sent through `conversations:archive` with an ID array, and agent-created threads that stay listed while they await an approval or an answer, are blocked, or need attention without a running turn.
 - Auxiliary panel Stats tab backed by `chat:statistics`: latency percentiles, output speed, token totals, request outcomes, and tool-call failures.
+- `/translate-prompt` and `/optimize-prompt` Composer commands backed by `chat:translate-prompt` and `chat:expand-prompt`; each appears only when discovery advertises its method and replaces the draft with the result.
+- Chat Markdown renders `avi-tabs`/`avi-tab`, inline `:callout[...]`, and `::mention{bot-id|thread-id}` links that open the mentioned thread.
+- The instance selector shows the Avi profile name and color returned by `rpc:discover`; the connection check also lists the profile.
+- The streaming status line shows the goal of the latest tool call or the model's bold reasoning status instead of always showing "Thinking".
+- Opening a workspace reuses the Connections check socket and the sidebar it prefetched, instead of reconnecting and loading again.
+- Reopening an instance shows its last sidebar snapshot from IndexedDB immediately and refreshes it once connected. Snapshots expire after 7 days and are removed when the connection is deleted or, for relay instances, on AIVAX logout.
 
 ### Changed
 
+- **Open workspace** is available while the connection check is still running.
+- IndexedDB now also stores remote thread titles and sidebar metadata in the snapshot; messages, drafts, and attachments are still kept only in memory.
 - Goal strips show transacted tokens while the Goal is active or paused instead of only after it ends.
+- Expanded reasoning and tool blocks are at most 150 px tall, fade at scrollable edges, and follow new lines while streaming unless scrolled up; an open tool entry expands the block to 60vh.
 
 ### Fixed
 
+- Nested `:::` directive containers that reuse the parent's fence length no longer close the parent early, and an `avi-file-mention` without content renders as a file reference instead of literal text.
 - Relay connections retry automatically after every failure, including AIVAX authorization rejections, invalid tickets or handshakes, Remote rejections, and close codes `1002`, `1008`, `1009`, and `4003`; severe failures use a longer backoff instead of stopping. Direct connections still pause on authentication rejection.
 - Relay sends are queued and paced to 100 messages / 3 MiB per sliding second instead of closing the channel when the per-second budget is reached, which avoids relay `1008` traffic closes.
 - The mobile auxiliary panel no longer lets the page be zoomed with pinch or double-tap gestures while it is open; one-finger scrolling inside the panel is unchanged.
