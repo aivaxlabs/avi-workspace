@@ -231,6 +231,90 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     font: bold .8rem var(--font-code);
 }
 
+.markdown .visual-inline-callout {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .3rem;
+    padding: 0 .4rem;
+    border-radius: 5px;
+    background: var(--background-secondary);
+    overflow-wrap: anywhere;
+}
+
+.markdown .visual-inline-callout.callout-info {
+    color: var(--primary-color);
+}
+
+.markdown .visual-inline-callout.callout-success {
+    color: var(--success-color);
+}
+
+.markdown .visual-inline-callout.callout-warning {
+    color: var(--warn-color);
+}
+
+.markdown .visual-inline-callout.callout-danger {
+    color: var(--danger-color);
+}
+
+.markdown .visual-mention {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .3rem;
+    color: var(--primary-color);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.markdown .visual-mention:hover {
+    text-decoration: underline;
+}
+
+.markdown .visual-tabs {
+    min-width: 0;
+    margin: 1rem 0;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.markdown .visual-tabs > .visual-tabs-list {
+    display: flex;
+    gap: .25rem;
+    padding: .35rem;
+    overflow-x: auto;
+    background: var(--background-secondary);
+}
+
+.markdown .visual-tabs > .visual-tabs-list > button {
+    flex: none;
+    min-height: 36px;
+    padding: .3rem .75rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.markdown .visual-tabs > .visual-tabs-list > button:hover {
+    color: var(--text-primary);
+}
+
+.markdown .visual-tabs > .visual-tabs-list > button[aria-selected="true"] {
+    background: var(--item-active);
+    color: var(--text-primary);
+}
+
+.markdown .visual-tabs > .visual-tabs-panels {
+    min-width: 0;
+    overflow: auto;
+}
+
+.markdown .visual-tabs > .visual-tabs-panels > [role="tabpanel"] {
+    padding: .2rem .9rem;
+}
+
 .markdown .visual-file-ref {
     display: inline;
     overflow-wrap: anywhere;
@@ -638,6 +722,32 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     margin: 6px 0;
 }
 
+.thinking-group .thinking-details-inner {
+    max-height: 150px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--thinking-fade-top), #000 calc(100% - var(--thinking-fade-bottom)), transparent);
+    animation: thinking-fade-top linear both, thinking-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+}
+
+.thinking-group .thinking-details-inner:has(.tool-entry.open) {
+    max-height: 60vh;
+}
+
+@property --thinking-fade-top {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --thinking-fade-bottom {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
 .thinking-group.is-streaming > .thinking-summary > span {
     display: inline-block;
     background-image: linear-gradient(90deg, var(--text-muted) 0%, var(--text-muted) 40%, var(--text-primary) 50%, var(--text-muted) 60%, var(--text-muted) 100%);
@@ -762,7 +872,11 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 
 .assistant-placeholder {
     width: fit-content;
+    max-width: 100%;
     display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background-image: linear-gradient(90deg, var(--text-muted) 0%, var(--text-muted) 40%, var(--text-primary) 50%, var(--text-muted) 60%, var(--text-muted) 100%);
     background-size: 400% 100%;
     background-repeat: no-repeat;
@@ -2219,6 +2333,26 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 
 .composer-meta .context-indicator {
     margin-left: auto;
+}
+
+@keyframes thinking-fade-top {
+    from {
+        --thinking-fade-top: 0px;
+    }
+
+    to {
+        --thinking-fade-top: 24px;
+    }
+}
+
+@keyframes thinking-fade-bottom {
+    from {
+        --thinking-fade-bottom: 24px;
+    }
+
+    to {
+        --thinking-fade-bottom: 0px;
+    }
 }
 
 @keyframes thinking-shimmer {
@@ -3832,6 +3966,28 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .sidebar > nav > .instance-bar > .instance-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sidebar > nav > .instance-bar > .instance-profile {
+    flex: 0 1 auto;
+    max-width: 40%;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: .8rem;
+}
+
+.sidebar > nav > .instance-bar > .instance-profile > i {
+    flex: none;
+    color: var(--profile-color, var(--text-secondary));
+}
+
+.sidebar > nav > .instance-bar > .instance-profile > span {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
