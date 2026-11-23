@@ -844,6 +844,32 @@ describe('composer parity', () => {
     expect(view.root.querySelector('textarea').value).toBe('');
   });
 
+  test('translates and optimizes the draft through discovery-gated commands', async () => {
+    const view = mount(createState({ composer: { ...createState().composer, draftText: '', attachments: [] } }), {
+      respond: (method, params) => Promise.resolve(method === METHODS.translatePrompt ? `EN: ${params.prompt}` : method === METHODS.expandPrompt ? `Better: ${params.prompt}` : []),
+    });
+    type(view.root, 'Corrija o bug /translate');
+    await wait(200);
+    const option = [...view.root.querySelectorAll('[role="option"]')].find((item) => item.textContent.includes('/translate-prompt'));
+    act(() => option.click());
+    await flush();
+    expect(view.calls.find((call) => call.method === METHODS.translatePrompt).params).toEqual({ prompt: 'Corrija o bug', model: 'model:one' });
+    expect(view.root.querySelector('textarea').value).toBe('EN: Corrija o bug');
+
+    type(view.root, 'Fix it /optimize');
+    await wait(200);
+    act(() => [...view.root.querySelectorAll('[role="option"]')].find((item) => item.textContent.includes('/optimize-prompt')).click());
+    await flush();
+    expect(view.calls.find((call) => call.method === METHODS.expandPrompt).params).toEqual({ prompt: 'Fix it' });
+    expect(view.root.querySelector('textarea').value).toBe('Better: Fix it');
+
+    const gated = mount(createState(), { discovery: discoveryWithout('translatePrompt', 'expandPrompt') });
+    type(gated.root, '/');
+    await wait(200);
+    expect(gated.root.textContent).not.toContain('/translate-prompt');
+    expect(gated.root.textContent).not.toContain('/optimize-prompt');
+  });
+
   test('gates optional composer methods through discovery', async () => {
     const view = mount(createState(), { discovery: discoveryWithout('mentions', 'commands', 'reorderQueued', 'cancelQueued', 'send', 'stop', 'startGoal') });
     const { root, calls, errors } = view;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChatMarkdown } from './ChatMarkdown.jsx';
 import { useModalFocus } from '../lib/use-modal-focus.js';
-import { buildMessageTimeline, formatWorkedDuration, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline } from '../lib/message-timeline.js';
+import { buildMessageTimeline, formatWorkedDuration, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline, streamingStatusLabel } from '../lib/message-timeline.js';
 import { attachmentReadParams, METHODS, normalizeAttachmentChunk, supportsMethod } from '../rpc/contracts.js';
 
 const ATTACHMENT_TOTAL_LIMIT = 25 * 1024 ** 2;
@@ -229,8 +229,14 @@ function ToolEntry({ segment, client, discovery }) {
 
 function OperationsGroup({ items, client, discovery, streaming = false, trailing = false }) {
   const [manualOpen, setManualOpen] = useState(null);
+  const detailsRef = useRef(null);
+  const following = useRef(true);
   const open = manualOpen ?? (streaming && trailing);
   const visibleItems = items.filter((item) => item.name !== 'ask_question');
+  useEffect(() => {
+    const details = detailsRef.current;
+    if (details && streaming && trailing && following.current) details.scrollTop = details.scrollHeight;
+  }, [items, open, streaming, trailing]);
   if (!visibleItems.length) return null;
   const label = operationGroupLabel(visibleItems);
   const hasTools = operationGroupHasTools(visibleItems);
@@ -238,7 +244,10 @@ function OperationsGroup({ items, client, discovery, streaming = false, trailing
     <button type="button" class="thinking-summary" aria-expanded={open} onClick={() => setManualOpen(!open)}>
       <span>{label}</span><i class={open ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} aria-hidden="true" />
     </button>
-    {open && <div class="thinking-details"><div class="thinking-details-inner">
+    {open && <div class="thinking-details"><div ref={detailsRef} class="thinking-details-inner" onScroll={(event) => {
+      const details = event.currentTarget;
+      following.current = details.scrollHeight - details.scrollTop - details.clientHeight <= 24;
+    }}>
       {visibleItems.map((item) => item.type === 'reasoning'
         ? <div class="reasoning-entry" key={item.id ?? `reasoning:${item.text ?? item.content}`}><i class="ri-brain-line" aria-hidden="true" /><MarkdownBlock text={String(item.text ?? item.content ?? '')} muted /></div>
         : item.type === 'tool-call'
@@ -290,6 +299,7 @@ export function RichMessage({ message, workedMessages = [], workedStartedAt, cli
   const timeline = useMemo(() => buildMessageTimeline(message), [message]);
   const streaming = message.status === 'streaming';
   const { workedItems, finalItems } = useMemo(() => partitionMessageTimeline(timeline, streaming), [timeline, streaming]);
+  const statusLabel = useMemo(() => streamingStatusLabel(message.segments), [message.segments]);
 
   if (user) {
     return <article class={`message user ${message.status ?? ''}`} data-message-id={message.id}>
@@ -322,7 +332,7 @@ export function RichMessage({ message, workedMessages = [], workedStartedAt, cli
       {copied && <span role="status">Copied</span>}
       {actionError && <span role="alert">{actionError}</span>}
     </div>}
-    {streaming && <div class="assistant-placeholder" aria-live="polite">Thinking</div>}
+    {streaming && <div class="assistant-placeholder" aria-live="polite"><span key={statusLabel}>{statusLabel}</span></div>}
     {message.status && !['completed', 'sent', 'streaming'].includes(message.status) && <footer class="message-status">{message.status}</footer>}
   </article>;
 }

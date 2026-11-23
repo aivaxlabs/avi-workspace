@@ -40,6 +40,8 @@ export const METHODS = Object.freeze({
   cancelSemaphore: 'chat:cancel-semaphore',
   resolveApproval: 'chat:resolve-approval',
   answerQuestion: 'chat:answer-question',
+  expandPrompt: 'chat:expand-prompt',
+  translatePrompt: 'chat:translate-prompt',
   createSideChat: 'side-chats:create',
   startGoal: 'goals:start',
   mentions: 'mentions:list',
@@ -105,6 +107,16 @@ export function validateDiscovery(discovery) {
     throw new Error('Avi returned an invalid RPC method discovery list.');
   }
   return { ...discovery, apiVersion };
+}
+
+export function readProfile(discovery) {
+  const profile = discovery?.profile;
+  if (typeof profile?.name !== 'string' || !profile.name.trim()) return null;
+  return {
+    id: String(profile.id ?? ''),
+    name: profile.name.trim(),
+    color: /^#[0-9a-f]{6}$/i.test(profile.color ?? '') ? profile.color : null,
+  };
 }
 
 export function supportsMethod(discovery, method) {

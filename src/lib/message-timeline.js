@@ -251,6 +251,27 @@ export function buildMessageTimeline(message) {
   return timeline;
 }
 
+export function streamingStatusLabel(segments = []) {
+  let label = 'Thinking';
+  for (const segment of segments) {
+    if (segment?.type === 'tool-call' && segment.invocationGoal) {
+      label = segment.invocationGoal;
+      continue;
+    }
+    if (segment?.type !== 'reasoning') continue;
+    const source = String(segment.text ?? segment.content ?? '');
+    const statuses = [...source.matchAll(/\*\*((?:(?!\*\*)[^\r\n])+)\*\*/g)];
+    if (
+      statuses.length > 0
+      && statuses.map((status) => status[0]).join('') === source
+      && statuses.every((status) => status[1].trim() === status[1])
+    ) {
+      label = statuses.at(-1)[1];
+    }
+  }
+  return label;
+}
+
 export function operationGroupHasTools(items) {
   return items.some((item) => item.type === 'tool-call');
 }

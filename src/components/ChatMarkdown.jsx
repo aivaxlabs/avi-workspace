@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState } from 'preact/hooks';
+import { createContext } from 'preact';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
 import { Fragment, jsx, jsxs } from 'preact/jsx-runtime';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
@@ -8,11 +9,12 @@ import remarkDirective from 'remark-directive';
 import remarkRehype from 'remark-rehype';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
+import { VFile } from 'vfile';
 import DOMPurify from 'dompurify';
 import { remarkAviDirectives } from '../lib/markdown-directives.js';
 
 const directiveProperties = {
-  'avi-callout': ['kind', 'title'],
+  'avi-callout': ['kind', 'title', 'inline'],
   'avi-finding': ['level', 'title'],
   'avi-chart': ['chartType', 'title', 'chartData'],
   'avi-copy': ['label', 'value'],
@@ -21,7 +23,13 @@ const directiveProperties = {
   'avi-latex': ['source', 'displayMode'],
   'avi-fileref': ['path', 'lineFrom', 'lineTo'],
   'avi-file-mention': ['path', 'lineFrom', 'lineTo', 'language', 'value'],
+  'avi-mention': ['kind', 'target'],
+  'avi-tabs': ['title', 'titles', 'height'],
+  'avi-tab': [],
 };
+const CALLOUT_ICONS = { info: 'ri-information-line', success: 'ri-checkbox-circle-line', warning: 'ri-alert-line', danger: 'ri-error-warning-line' };
+
+export const MentionContext = createContext({ bots: [], conversations: [], onOpenThread: null });
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkBreaks).use(remarkDirective)
   .use(remarkAviDirectives).use(remarkRehype).use(rehypeSanitize, {
     ...defaultSchema,
@@ -38,6 +46,46 @@ function CopyPanel({ label, value, children }) {
     }}>Copy</button></header>
     {children ?? <pre>{value}</pre>}
     {status && <small role="status">{status}</small>}
+  </section>;
+}
+
+function MentionLink({ kind, target }) {
+  const { bots, conversations, onOpenThread } = useContext(MentionContext);
+  const bot = bots.find((item) => (kind === 'bot' ? item.id : item.conversationId) === target);
+  const threadId = kind === 'bot' ? bot?.conversationId : target;
+  const label = bot?.name
+    ?? conversations.find((thread) => thread.id === threadId)?.title
+    ?? `${kind === 'bot' ? 'Bot' : 'Thread'} ${target.slice(0, 8)}`;
+  const icon = bot ? 'ri-robot-2-line' : 'ri-chat-3-line';
+  if (!onOpenThread || !threadId) {
+    return <span class="visual-mention" title={target}><i class={icon} aria-hidden="true" />{label}</span>;
+  }
+  return <a class="visual-mention" href={`#thread=${encodeURIComponent(threadId)}`} title={`Open ${bot ? 'bot' : 'thread'} ${label}`} onClick={(event) => {
+    event.preventDefault();
+    onOpenThread(threadId);
+  }}><i class={icon} aria-hidden="true" />{label}</a>;
+}
+
+function Tabs({ title, titles, height, children }) {
+  const [selected, setSelected] = useState(0);
+  const tablistRef = useRef(null);
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const labels = JSON.parse(titles);
+  const panels = (Array.isArray(children) ? children : [children]).filter((child) => child?.type);
+  return <section class="visual-tabs" aria-label={title}>
+    <div class="visual-tabs-list" role="tablist" aria-label={title} ref={tablistRef} onKeyDown={(event) => {
+      const last = panels.length - 1;
+      const next = { ArrowLeft: selected === 0 ? last : selected - 1, ArrowRight: selected === last ? 0 : selected + 1, Home: 0, End: last }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      setSelected(next);
+      tablistRef.current?.children[next]?.focus();
+    }}>
+      {panels.map((_, index) => <button key={index} id={`${id}-tab-${index}`} type="button" role="tab" aria-selected={index === selected} aria-controls={`${id}-panel-${index}`} tabIndex={index === selected ? 0 : -1} onClick={() => setSelected(index)}>{labels[index] ?? `Tab ${index + 1}`}</button>)}
+    </div>
+    <div class="visual-tabs-panels" style={height ? { height: `${Number(height)}px` } : undefined}>
+      {panels.map((panel, index) => <div key={index} id={`${id}-panel-${index}`} role="tabpanel" aria-labelledby={`${id}-tab-${index}`} hidden={index !== selected} tabIndex={0}>{panel}</div>)}
+    </div>
   </section>;
 }
 
@@ -84,7 +132,12 @@ function AsyncVisualization({ source, displayMode, kind }) {
 }
 
 const components = {
-  'avi-callout': ({ kind, title, children }) => <h3 class={`visual-heading callout-${kind}`}><i class={{ info: 'ri-information-line', success: 'ri-checkbox-circle-line', warning: 'ri-alert-line', danger: 'ri-error-warning-line' }[kind]} aria-hidden="true" />{children?.length ? children : title}</h3>,
+  'avi-callout': ({ kind, title, inline, children }) => inline
+    ? <span class={`visual-inline-callout callout-${kind}`}><i class={CALLOUT_ICONS[kind]} aria-hidden="true" /><span>{children?.length ? children : title}</span></span>
+    : <h3 class={`visual-heading callout-${kind}`}><i class={CALLOUT_ICONS[kind]} aria-hidden="true" />{children?.length ? children : title}</h3>,
+  'avi-mention': ({ kind, target }) => <MentionLink kind={kind} target={target} />,
+  'avi-tabs': ({ title, titles, height, children }) => <Tabs title={title} titles={titles} height={height}>{children}</Tabs>,
+  'avi-tab': ({ children }) => <div class="visual-tab">{children}</div>,
   'avi-finding': ({ level, title, children }) => <h3 class={`visual-heading finding-${level}`}><strong>{level}</strong>{children?.length ? children : title}</h3>,
   'avi-copy': ({ label, value }) => <CopyPanel label={label} value={value} />,
   'avi-fileref': ({ path, lineFrom, lineTo }) => <span class="visual-file-ref" title="Workspace file reference; host files cannot be opened from this client"><i class="ri-file-code-line" aria-hidden="true" /><code>{path}{lineFrom ? `:${lineFrom}${lineTo && lineTo !== lineFrom ? `–${lineTo}` : ''}` : ''}</code></span>,
@@ -123,8 +176,8 @@ const components = {
 
 export function ChatMarkdown({ text, muted = false }) {
   const content = useMemo(() => {
-    const source = String(text ?? '');
-    const tree = processor.runSync(processor.parse(source), { value: source });
+    const file = new VFile(String(text ?? ''));
+    const tree = processor.runSync(processor.parse(file), file);
     return toJsxRuntime(tree, { Fragment, jsx, jsxs, components });
   }, [text]);
   return <div class={muted ? 'markdown reasoning-text' : 'markdown'}>{content}</div>;

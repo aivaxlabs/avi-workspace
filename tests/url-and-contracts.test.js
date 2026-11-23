@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { attachmentReadParams, readApiVersion, validateDiscovery } from '../src/rpc/contracts.js';
+import { attachmentReadParams, readApiVersion, readProfile, validateDiscovery } from '../src/rpc/contracts.js';
 import { conversationSocketPath, createAuthProtocols, encodeApiKeyProtocol, normalizeServerUrl, toWebSocketUrl } from '../src/rpc/url.js';
 
 describe('RPC URL and browser authentication', () => {
@@ -28,6 +28,14 @@ describe('RPC URL and browser authentication', () => {
     expect(() => validateDiscovery({ apiVersion: 1, methods: [] })).toThrow('Unsupported RPC API version unknown');
     expect(() => validateDiscovery({ versions: { rpc: 2 }, methods: [] })).toThrow('Unsupported RPC API version 2');
     expect(() => validateDiscovery({ versions: { rpc: 1 }, methods: [{ name: 'rpc:discover' }] })).toThrow('invalid RPC method discovery list');
+  });
+
+  test('reads the optional instance profile from discovery', () => {
+    expect(readProfile({ profile: { id: 'work', name: ' Work ', color: '#AA3300' } })).toEqual({ id: 'work', name: 'Work', color: '#AA3300' });
+    expect(readProfile({ profile: { id: 'default', name: 'Default', color: null } })).toEqual({ id: 'default', name: 'Default', color: null });
+    expect(readProfile({ profile: { name: 'Bad', color: 'red;background:url(x)' } }).color).toBeNull();
+    expect(readProfile({})).toBeNull();
+    expect(readProfile({ profile: { name: '  ' } })).toBeNull();
   });
 
   test('attachment reads contain ownership IDs and reject paths', () => {

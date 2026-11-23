@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { buildMessageTimeline, formatWorkedDuration, groupAssistantTurns, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline } from '../src/lib/message-timeline.js';
+import { buildMessageTimeline, formatWorkedDuration, groupAssistantTurns, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline, streamingStatusLabel } from '../src/lib/message-timeline.js';
 
 describe('assistant message timeline', () => {
   test('uses canonical content segments without duplicating aggregate message content', () => {
@@ -100,5 +100,19 @@ describe('assistant message timeline', () => {
   test('formats Desktop-style worked duration labels', () => {
     expect(formatWorkedDuration('2026-09-01T10:00:00.000Z', '2026-09-01T10:00:14.000Z')).toBe('Worked for 14 seconds');
     expect(formatWorkedDuration('2026-09-01T10:00:00.000Z', '2026-09-01T10:01:05.000Z')).toBe('Worked for 1m 5s');
+  });
+
+  test('shows the latest tool goal or bold reasoning status while streaming', () => {
+    expect(streamingStatusLabel([])).toBe('Thinking');
+    expect(streamingStatusLabel([{ type: 'reasoning', text: 'plain reasoning' }])).toBe('Thinking');
+    expect(streamingStatusLabel([{ type: 'reasoning', text: '**Mapping the task**' }])).toBe('Mapping the task');
+    expect(streamingStatusLabel([
+      { type: 'reasoning', text: '**Mapping the task**' },
+      { type: 'tool-call', name: 'read_file', invocationGoal: 'Read the importer spec' },
+    ])).toBe('Read the importer spec');
+    expect(streamingStatusLabel([
+      { type: 'tool-call', name: 'read_file', invocationGoal: 'Read the importer spec' },
+      { type: 'reasoning', text: '**Writing the fix**' },
+    ])).toBe('Writing the fix');
   });
 });

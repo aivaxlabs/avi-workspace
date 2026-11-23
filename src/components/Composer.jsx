@@ -6,8 +6,10 @@ import { moveQueueId, steerQueuedParams } from '../lib/queue-actions.js';
 import { PERMISSION_OPTIONS } from '../lib/permissions.js';
 
 const BUILT_INS = [
-  { name: 'stop', description: 'Stop the active run' },
-  { name: 'side', description: 'Open a side chat' },
+  { name: 'stop', description: 'Stop the active run', method: METHODS.stop },
+  { name: 'side', description: 'Open a side chat', method: METHODS.createSideChat },
+  { name: 'optimize-prompt', description: 'Expand and optimize the current prompt using the auxiliary model', method: METHODS.expandPrompt },
+  { name: 'translate-prompt', description: 'Translate the current prompt to English using AIVAX or the auxiliary model', method: METHODS.translatePrompt },
 ];
 const AUTOSAVE_DEBOUNCE_MS = 300;
 const FILE_SIZE_LIMIT = 10 * 1024 * 1024;
@@ -61,6 +63,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
   const saveInFlight = useRef(false);
   const pasteInFlight = useRef(false);
   const [pasting, setPasting] = useState(false);
+  const [rewriting, setRewriting] = useState(null);
   const [text, setText] = useState('');
   const [model, setModel] = useState('');
   const [reasoningEffort, setReasoningEffort] = useState('');
@@ -323,7 +326,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
           ? (supportsMethod(discovery, METHODS.mentions) ? ((await client.request(METHODS.mentions, { query })).paths ?? []).map((item) => ({ ...item, label: item.label ?? item.path, value: item.path })) : [])
           : supportsMethod(discovery, METHODS.commands) ? (await client.request(METHODS.commands)).filter((item) => item.type === (invocation[1] === '$' ? 'skill' : 'workflow') && (!query || item.name.toLowerCase().includes(query.toLowerCase()))).map((item) => ({ ...item, label: `${invocation[1]}${item.name}`, value: `${invocation[1]}${item.name}` })) : [];
         if (cancelled) return;
-        setOptions(invocation[1] === '/' ? [...BUILT_INS.filter((item) => supportsMethod(discovery, item.name === 'stop' ? METHODS.stop : METHODS.createSideChat)).map((item) => ({ ...item, label: `/${item.name}`, value: `/${item.name}` })), ...remote] : remote);
+        setOptions(invocation[1] === '/' ? [...BUILT_INS.filter((item) => supportsMethod(discovery, item.method) && (!query || item.name.includes(query.toLowerCase()))).map((item) => ({ ...item, label: `/${item.name}`, value: `/${item.name}` })), ...remote] : remote);
         setActiveOption(0);
         if (!cancelled) setOptionsLoaded(canFetch);
       } catch { if (!cancelled) setOptions([]); }
@@ -337,7 +340,24 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
     document.getElementById(`composer-option-${activeOption}`)?.scrollIntoView({ block: 'nearest' });
   }, [activeOption, options]);
 
+  async function rewritePrompt(method) {
+    const prompt = text.slice(0, text.length - invocation[0].trimStart().length).trim();
+    setOptions([]);
+    setText(prompt);
+    if (!prompt) return onError(new Error('Write a prompt before using this command.'));
+    setRewriting(method);
+    try {
+      const result = await client.request(method, method === METHODS.translatePrompt ? { prompt, model: model || undefined } : { prompt });
+      if (typeof result === 'string' && result.trim()) setText((current) => current === prompt ? result : current);
+    } catch (error) { onError(error); }
+    finally { setRewriting(null); }
+  }
+
   function choose(option) {
+    if (option.method === METHODS.expandPrompt || option.method === METHODS.translatePrompt) {
+      rewritePrompt(option.method);
+      return;
+    }
     if (option.name && BUILT_INS.some((item) => item.name === option.name)) {
       setText(text.slice(0, text.length - invocation[0].trimStart().length) + option.value + ' ');
       setOptions([]);
@@ -613,7 +633,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
       {visibleOptions.length > 0 && <div id="composer-suggestions" class="command-picker" role="listbox" aria-label="Composer suggestions">{visibleOptions.map((option, index) => <button key={`${option.value}-${index}`} id={`composer-option-${index}`} type="button" role="option" aria-selected={index === activeOption} tabIndex={-1} onMouseEnter={() => setActiveOption(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}><strong>{option.label}</strong><small>{option.description ?? option.type}</small></button>)}</div>}
       {showOptionsStatus && <div class="command-picker"><div class="command-picker-status" role="status">{loadingOptions && <i class="ri-loader-4-line spinning" />}{loadingOptions ? 'Searching...' : 'No matches'}</div></div>}
       {attachments.length > 0 && <div class="composer-markers">{attachments.map((attachment) => <span key={attachment.id}><i class={attachment.markerType === 'skill' ? 'ri-sparkling-line' : attachment.markerType === 'workflow' ? 'ri-flow-chart' : attachment.mime?.startsWith('audio/') ? 'ri-mic-line' : attachment.mime?.startsWith('video/') ? 'ri-video-line' : 'ri-file-line'} />{attachment.kind === 'image_url' && attachment.dataUrl?.startsWith('data:image/') && <img src={attachment.dataUrl} alt={attachment.name} width="32" height="32" />}<span>{attachment.name}</span><button type="button" disabled={busy || pasting} aria-label={`Remove ${attachment.name}`}  onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))}><i class="ri-close-line" /></button></span>)}</div>}
-      <textarea role="combobox" aria-label="Message Avi" aria-autocomplete="list" aria-haspopup="listbox" aria-controls={visibleOptions.length ? 'composer-suggestions' : undefined} aria-expanded={visibleOptions.length > 0} aria-activedescendant={visibleOptions.length ? `composer-option-${activeOption}` : undefined} placeholder={workMode === 'goal' ? 'Describe the Goal...' : workMode === 'plan' ? 'Describe your task to generate a plan...' : ultraMode ? 'Describe the objective for the Ultra team...' : 'Message Avi...  @ files  $ skills  / commands'} value={text} disabled={busy || pasting} onPaste={async (event) => {
+      <textarea role="combobox" aria-label="Message Avi" aria-autocomplete="list" aria-haspopup="listbox" aria-controls={visibleOptions.length ? 'composer-suggestions' : undefined} aria-expanded={visibleOptions.length > 0} aria-activedescendant={visibleOptions.length ? `composer-option-${activeOption}` : undefined} placeholder={workMode === 'goal' ? 'Describe the Goal...' : workMode === 'plan' ? 'Describe your task to generate a plan...' : ultraMode ? 'Describe the objective for the Ultra team...' : 'Message Avi...  @ files  $ skills  / commands'} value={text} disabled={busy || pasting || Boolean(rewriting)} onPaste={async (event) => {
         const files = Array.from(event.clipboardData?.files ?? []);
         if (!files.length) return;
         event.preventDefault();
@@ -656,7 +676,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
           {ultraMode && <button type="button" class="mode-chip" onClick={() => setUltraMode(false)}><i class="ri-flashlight-line" />Ultra<i class="ri-close-line" /></button>}
         </div>
         <div class="composer-submit-row">
-          <span class={`composer-save-status is-${saveStatus}`} role="status">{pasting ? 'Reading attachments...' : busy ? client.status?.status === 'online' ? 'Sending...' : 'Waiting for connection...' : saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'unsynced' ? 'Not synced; keep this tab open' : saveStatus === 'pending' ? 'Waiting to sync' : 'Draft only in this tab'}{!busy && !pasting && saveStatus === 'unsynced' && <button type="button" class="composer-save-retry" onClick={retrySave}>Retry</button>}</span>
+          <span class={`composer-save-status is-${saveStatus}`} role="status">{pasting ? 'Reading attachments...' : rewriting ? rewriting === METHODS.translatePrompt ? 'Translating prompt...' : 'Optimizing prompt...' : busy ? client.status?.status === 'online' ? 'Sending...' : 'Waiting for connection...' : saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : saveStatus === 'unsynced' ? 'Not synced; keep this tab open' : saveStatus === 'pending' ? 'Waiting to sync' : 'Draft only in this tab'}{!busy && !pasting && saveStatus === 'unsynced' && <button type="button" class="composer-save-retry" onClick={retrySave}>Retry</button>}</span>
           <div class="composer-menu-holder model-menu-holder">
             <button ref={modelTriggerRef} type="button" class="model-chip" aria-haspopup={mobile || hasModelSlider ? 'dialog' : 'menu'} aria-expanded={mobile ? modelSheetOpen : openMenu === 'model'} onClick={() => {
               if (mobile) { root.current?.querySelector('textarea')?.blur(); setOpenMenu(null); setModelSheetOpen(true); }

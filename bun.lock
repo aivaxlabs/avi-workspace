@@ -20,6 +20,7 @@
         "remark-rehype": "^11.1.2",
         "remixicon": "^4.6.0",
         "unified": "^11.0.5",
+        "vfile": "^6.0.3",
       },
       "devDependencies": {
         "@cypherpotato/cascadium": "^1.2.0",

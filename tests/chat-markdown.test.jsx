@@ -37,6 +37,25 @@ test('renders headings, copyable content, file references and diffs', async () =
   } finally { navigator.clipboard.writeText = original; }
 });
 
+test('repairs nested containers, renders tabs, inline callouts, mentions and empty file mentions', async () => {
+  show('::::avi-tabs[Install]\n:::avi-tab[Windows]\nUse **bun**\n:::\n:::avi-tab[Linux]\n:::avi-diff{title="Patch"}\n```diff\n+a\n```\n:::\n:::\n::::');
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
+  expect(tabs.map((tab) => tab.textContent)).toEqual(['Windows', 'Linux']);
+  expect(root.querySelector('[role="tabpanel"]:not([hidden]) strong').textContent).toBe('bun');
+  await act(async () => tabs[1].click());
+  expect(root.querySelector('[role="tabpanel"]:not([hidden]) .visual-diff')).not.toBeNull();
+
+  show(':::avi-tabs[Nested]\n:::avi-tab[One]\nFirst\n:::\n:::avi-tab[Two]\nSecond\n:::\n:::');
+  expect(root.querySelectorAll('[role="tab"]').length).toBe(2);
+  expect(root.textContent).not.toContain(':::');
+
+  show('Build passed, but :callout[E2E not run]{kind="warning"}.\n\nAsk :mention{thread-id="abcdef1234567890"}.\n\n:::avi-file-mention{path="./src/App.jsx" line-from="3"}\n:::');
+  expect(root.querySelector('.visual-inline-callout.callout-warning').textContent).toBe('E2E not run');
+  expect(root.querySelector('.visual-mention').textContent).toBe('Thread abcdef12');
+  expect(root.querySelector('.visual-file-ref').textContent).toContain('./src/App.jsx:3');
+  expect(root.querySelector('.visual-panel')).toBeNull();
+});
+
 test('renders all chart types with accessible values', () => {
   for (const type of ['bar', 'line', 'pie', 'progress']) {
     show(`::avi-chart{type="${type}" title="Counts" data='[{"label":"A","value":2,"max":4},{"label":"B","value":1,"max":4}]'}`);

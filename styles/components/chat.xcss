@@ -166,6 +166,52 @@
 
 .thinking-group {
   margin: 6px 0;
+
+  .thinking-details-inner {
+    max-height: 150px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--thinking-fade-top), #000 calc(100% - var(--thinking-fade-bottom)), transparent);
+    animation: thinking-fade-top linear both, thinking-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+
+    &:has(.tool-entry.open) {
+      max-height: 60vh;
+    }
+  }
+}
+
+@property --thinking-fade-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --thinking-fade-bottom {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes thinking-fade-top {
+  from {
+    --thinking-fade-top: 0px;
+  }
+
+  to {
+    --thinking-fade-top: 24px;
+  }
+}
+
+@keyframes thinking-fade-bottom {
+  from {
+    --thinking-fade-bottom: 24px;
+  }
+
+  to {
+    --thinking-fade-bottom: 0px;
+  }
 }
 
 @keyframes thinking-shimmer {
@@ -304,7 +350,11 @@
 
 .assistant-placeholder {
   width: fit-content;
+  max-width: 100%;
   display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background-image: linear-gradient(90deg, --text-muted 0%, --text-muted 40%, --text-primary 50%, --text-muted 60%, --text-muted 100%);
   background-size: 400% 100%;
   background-repeat: no-repeat;

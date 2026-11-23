@@ -3,12 +3,63 @@ import { toString } from 'mdast-util-to-string';
 const CHART_TYPES = new Set(['bar', 'line', 'pie', 'progress']);
 const CALLOUT_KINDS = new Set(['info', 'success', 'warning', 'danger']);
 const MAX_CHART_ITEMS = 24;
+const MAX_TABS = 12;
+const MAX_TABS_HEIGHT = 2000;
 const MAX_TITLE_LENGTH = 240;
 const MAX_SOURCE_LENGTH = 20_000;
 const DIRECTIVE_TYPES = new Set(['textDirective', 'leafDirective', 'containerDirective']);
 
 export function remarkAviDirectives() {
   const processor = this;
+  const parse = processor.parser;
+
+  processor.parser = (document, file) => {
+    const lines = [];
+    const containers = [];
+    let fence = null;
+
+    for (const line of String(document).split('\n')) {
+      const marker = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+      if (fence) {
+        if (marker?.[0] === fence[0] && marker.length >= fence.length && !line.trim().slice(marker.length)) {
+          fence = null;
+        }
+        lines.push(line);
+        continue;
+      }
+      if (marker) {
+        fence = marker;
+        lines.push(line);
+        continue;
+      }
+
+      const sameLine = /^(\s*)(:{3,})([a-z][\w-]*(?:\[[^\]\n]*\])?(?:\{[^}\n]*\})?)[ \t]*:{3,}\s*$/i.exec(line);
+      const parts = sameLine
+        ? [`${sameLine[1]}${sameLine[2]}${sameLine[3]}`, `${sameLine[1]}${sameLine[2]}`]
+        : [line];
+
+      for (const part of parts) {
+        const index = lines.push(part) - 1;
+        if (/^\s*:{3,}[a-z]/i.test(part)) {
+          containers.push({ index, height: 0 });
+        } else if (/^\s*:{3,}\s*$/.test(part) && containers.length > 0) {
+          // LLMs often reuse `:::` for nested containers, which closes the parent early.
+          // Fence lengths are rebuilt from the open/close order so each parent outgrows its children.
+          const container = containers.pop();
+          const height = container.height + 1;
+          const colons = ':'.repeat(height + 2);
+          lines[container.index] = lines[container.index].replace(/^(\s*):+/, `$1${colons}`);
+          lines[index] = part.replace(/^(\s*):+/, `$1${colons}`);
+          const parent = containers.at(-1);
+          if (parent) parent.height = Math.max(parent.height, height);
+        }
+      }
+    }
+
+    file.value = lines.join('\n');
+    return parse(file.value, file);
+  };
+
   return (tree, file) => {
     const visit = (node) => {
       if (!node.children) return;
@@ -43,7 +94,7 @@ function transformDirective(node, file, processor) {
   if (
     node.children?.length === 1
     && onlyChild?.type === 'textDirective'
-    && onlyChild.name.toLowerCase() !== 'fileref'
+    && !['fileref', 'mention'].includes(onlyChild.name.toLowerCase())
   ) {
     return transformRichDirective(onlyChild, file) ?? node;
   }
@@ -55,8 +106,10 @@ function transformDirective(node, file, processor) {
 
   const transformed = node.name.toLowerCase() === 'fileref'
     ? transformFileReference(node)
+    : node.name.toLowerCase() === 'mention' && node.type !== 'containerDirective'
+      ? transformMention(node)
     : node.type === 'textDirective'
-      ? null
+      ? (node.name.toLowerCase() === 'callout' ? transformHeader(node, 'callout', true) : null)
       : transformRichDirective(node, file);
   return transformed ?? { type: 'text', value: sourceForNode(node, file) };
 }
@@ -80,6 +133,8 @@ function transformRichDirective(node, file) {
     });
   }
   if (name === 'avi-file-mention') return transformFileMention(node, file);
+  if (name === 'avi-tabs') return transformTabs(node);
+  if (name === 'avi-tab') return node.data?.hName === 'avi-tab' ? node : null;
   if (name === 'avi-diff') {
     return transformCodeDirective(node, file, 'diff', 'avi-diff', {
       title: boundedTitle(node.attributes?.title ?? node.attributes?.label, 'Diff'),
@@ -99,6 +154,17 @@ function transformFileReference(node) {
     lineFrom: reference.lineFrom ?? undefined,
     lineTo: reference.lineTo ?? undefined,
   });
+}
+
+function transformMention(node) {
+  const kind = node.attributes?.['bot-id'] ? 'bot' : node.attributes?.['thread-id'] ? 'thread' : null;
+  const target = String(node.attributes?.[`${kind}-id`] ?? '').trim();
+  if (!kind || !target) return null;
+  node.children = [];
+  const mention = withElement(node, 'avi-mention', { kind, target });
+  return node.type === 'leafDirective'
+    ? { type: 'paragraph', children: [{ ...mention, type: 'textDirective' }] }
+    : mention;
 }
 
 function transformChart(node) {
@@ -156,7 +222,7 @@ function transformCopy(node, file) {
   return withElement(node, 'avi-copy', { label, value });
 }
 
-function transformHeader(node, type) {
+function transformHeader(node, type, inline = false) {
   const title = node.attributes?.label?.trim()
     || node.attributes?.title?.trim()
     || toString(node).trim();
@@ -164,7 +230,9 @@ function transformHeader(node, type) {
   if (node.type === 'containerDirective') node.children = [];
   if (type === 'callout') {
     const kind = node.attributes?.kind?.toLowerCase() || 'info';
-    return CALLOUT_KINDS.has(kind) ? withElement(node, 'avi-callout', { kind, title }) : null;
+    return CALLOUT_KINDS.has(kind)
+      ? withElement(node, 'avi-callout', { kind, title, inline: inline || undefined })
+      : null;
   }
   const level = node.attributes?.level?.toUpperCase();
   return /^P[0-3]$/.test(level) ? withElement(node, 'avi-finding', { level, title }) : null;
@@ -175,7 +243,11 @@ function transformFileMention(node, file) {
   const value = node.attributes?.value
     ?? node.attributes?.source
     ?? sourceForChildren(node, file);
-  if (!reference || !value?.trim() || value.length > MAX_SOURCE_LENGTH) return null;
+  if (reference && !value?.trim()) {
+    node.children = [];
+    return { type: 'paragraph', children: [{ ...transformFileReference(node), type: 'textDirective' }] };
+  }
+  if (!reference || value.length > MAX_SOURCE_LENGTH) return null;
   const language = node.attributes?.language || /\.([\w]+)$/.exec(reference.path)?.[1] || 'text';
   return withElement(node, 'avi-file-mention', {
     path: reference.path,
@@ -183,6 +255,44 @@ function transformFileMention(node, file) {
     lineTo: reference.lineTo ?? undefined,
     language: normalizeLanguage(language),
     value: value.trim(),
+  });
+}
+
+function transformTabs(node) {
+  if (node.type !== 'containerDirective') return null;
+  const label = node.children.find((child) => child.data?.directiveLabel);
+  const tabs = node.children.filter((child) => !child.data?.directiveLabel);
+  const heightText = node.attributes?.height?.trim().replace(/px$/i, '') ?? '';
+  const height = heightText ? Number(heightText) : null;
+  if (
+    tabs.length === 0
+    || tabs.length > MAX_TABS
+    || tabs.some((tab) => tab.type !== 'containerDirective' || tab.name.toLowerCase() !== 'avi-tab')
+    || (heightText && (!/^\d+$/.test(heightText) || height < 1 || height > MAX_TABS_HEIGHT))
+  ) {
+    return null;
+  }
+
+  const titles = tabs.map((tab, index) => {
+    const tabLabel = tab.children.find((child) => child.data?.directiveLabel);
+    tab.children = tab.children.filter((child) => child !== tabLabel);
+    return boundedTitle(
+      tab.attributes?.title ?? tab.attributes?.label ?? (tabLabel ? toString(tabLabel) : ''),
+      `Tab ${index + 1}`,
+    );
+  });
+  const title = boundedTitle(
+    node.attributes?.title ?? node.attributes?.label ?? (label ? toString(label) : ''),
+    'Tabs',
+  );
+  if (!title || titles.includes(null)) return null;
+
+  node.children = tabs;
+  tabs.forEach((tab) => withElement(tab, 'avi-tab', {}));
+  return withElement(node, 'avi-tabs', {
+    title,
+    titles: JSON.stringify(titles),
+    height: height ?? undefined,
   });
 }
 

@@ -6,6 +6,29 @@
     &.callout-danger, &.finding-P0, &.finding-P1 { color: --danger-color; }
     > strong { font: bold .8rem var(--font-code); }
   }
+  .visual-inline-callout {
+    display: inline-flex; align-items: baseline; gap: .3rem; padding: 0 .4rem; border-radius: 5px; background: --background-secondary; overflow-wrap: anywhere;
+    &.callout-info { color: --primary-color; }
+    &.callout-success { color: --success-color; }
+    &.callout-warning { color: --warn-color; }
+    &.callout-danger { color: --danger-color; }
+  }
+  .visual-mention {
+    display: inline-flex; align-items: baseline; gap: .3rem; color: --primary-color; text-decoration: none; overflow-wrap: anywhere;
+    &:hover { text-decoration: underline; }
+  }
+  .visual-tabs {
+    min-width: 0; margin: 1rem 0; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden;
+    > .visual-tabs-list { display: flex; gap: .25rem; padding: .35rem; overflow-x: auto; background: --background-secondary;
+      > button { flex: none; min-height: 36px; padding: .3rem .75rem; border: 0; border-radius: 6px; background: transparent; color: --text-secondary; cursor: pointer;
+        &:hover { color: --text-primary; }
+        &[aria-selected="true"] { background: --item-active; color: --text-primary; }
+      }
+    }
+    > .visual-tabs-panels { min-width: 0; overflow: auto;
+      > [role="tabpanel"] { padding: .2rem .9rem; }
+    }
+  }
   .visual-file-ref {
     display: inline; overflow-wrap: anywhere; color: --text-secondary;
     > i { margin-right: .35rem; }

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { MentionContext } from './ChatMarkdown.jsx';
 import { Composer } from './Composer.jsx';
 import { ConversationSidebar } from './ConversationSidebar.jsx';
 import { RichMessage } from './RichMessage.jsx';
 import { ThreadStatistics } from './ThreadStatistics.jsx';
-import { METHODS, HISTORY_PAGE_SIZE, normalizeModelsResult, supportsMethod, validateDiscovery } from '../rpc/contracts.js';
+import { METHODS, HISTORY_PAGE_SIZE, normalizeModelsResult, readProfile, supportsMethod, validateDiscovery } from '../rpc/contracts.js';
 import { createOlderHistoryRequest, normalizeMessagePage } from '../rpc/pagination.js';
 import { applyConversationEvent, prependOlderMessages, recoverConversationState, refreshConversationProjection } from '../state/conversation.js';
 import { conversationCreateParams } from '../lib/conversation-folders.js';
@@ -430,9 +431,11 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
     setNavigationOpen(false);
     if (mobile) setPanelOpen(false);
   }
+  const mentionContext = { bots: bots ?? [], conversations, onOpenThread: selectConversation };
   const sidebarProps = {
     bots: supportsMethod(discovery, METHODS.listBots) ? bots : undefined,
     connection, connections, onSwitchConnection, switchingConnectionId, connectionStatus, globalClient, conversationClient: client,
+    profile: readProfile(discovery),
     conversations,
     folders,
     models,
@@ -532,10 +535,10 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
         if (area) setAwayFromBottom(area.scrollHeight - area.scrollTop - area.clientHeight > 48);
       }} onTouchMove={() => { if (mobile) setMobileComposerCompact(true); }} onWheel={() => { if (mobile) setMobileComposerCompact(true); }} onKeyDown={(event) => {
         if (mobile && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setMobileComposerCompact(true);
-      }}>{history.hasMore && <button class="load-older" title={!supportsMethod(conversationDiscovery, METHODS.conversationMessages) ? 'Earlier messages are not available on this Avi instance.' : undefined} disabled={loadingOlder || !supportsMethod(conversationDiscovery, METHODS.conversationMessages)} onClick={older}>{loadingOlder ? 'Loading...' : 'Load earlier messages'}</button>}{groupedMessages.length ? <div class="messages-column">{groupedMessages.map(({ message, workedMessages, workedStartedAt }) => <RichMessage key={message.id} message={message} workedMessages={workedMessages} workedStartedAt={workedStartedAt} client={client} discovery={conversationDiscovery} onFork={supportsMethod(discovery, METHODS.forkConversation) ? async (messageId) => {
+      }}>{history.hasMore && <button class="load-older" title={!supportsMethod(conversationDiscovery, METHODS.conversationMessages) ? 'Earlier messages are not available on this Avi instance.' : undefined} disabled={loadingOlder || !supportsMethod(conversationDiscovery, METHODS.conversationMessages)} onClick={older}>{loadingOlder ? 'Loading...' : 'Load earlier messages'}</button>}{groupedMessages.length ? <MentionContext.Provider value={mentionContext}><div class="messages-column">{groupedMessages.map(({ message, workedMessages, workedStartedAt }) => <RichMessage key={message.id} message={message} workedMessages={workedMessages} workedStartedAt={workedStartedAt} client={client} discovery={conversationDiscovery} onFork={supportsMethod(discovery, METHODS.forkConversation) ? async (messageId) => {
         const result = await runSidebarAction(METHODS.forkConversation, { payload: { conversationId: selectedId, throughMessageId: messageId } }, (value) => value?.conversation?.id);
         if (!result?.conversation?.id) throw new Error('Avi could not fork this conversation.');
-      } : undefined} />)}</div> : loadingConversation && selectedId ? <div class="conversation-skeleton" aria-hidden="true"><span /><span /><span /></div> : <div class="empty-chat"><span class="avi-mark large"><img src="avi.png" alt="" width="34" height="34" /></span><h1>{conversationTitle}</h1><p>Remote state stays authoritative on {connection.label}.</p></div>}</div>
+      } : undefined} />)}</div></MentionContext.Provider> : loadingConversation && selectedId ? <div class="conversation-skeleton" aria-hidden="true"><span /><span /><span /></div> : <div class="empty-chat"><span class="avi-mark large"><img src="avi.png" alt="" width="34" height="34" /></span><h1>{conversationTitle}</h1><p>Remote state stays authoritative on {connection.label}.</p></div>}</div>
       {awayFromBottom && <button type="button" class="scroll-to-bottom" aria-label="Scroll to latest message" title="Scroll to latest message" onClick={() => scrollToBottom('smooth')}><i class="ri-arrow-down-line" /></button>}
       {client && state.conversation && <Composer key={state.conversation.id} client={client} state={state} discovery={conversationDiscovery} draftCache={savedWorkspace.drafts} models={models} lastModel={lastModel} intelligenceLevels={intelligenceLevels} messageDeliveryMode={messageDeliveryMode} compact={mobile && mobileComposerCompact} onExpand={() => {
         setMobileComposerCompact(false);
