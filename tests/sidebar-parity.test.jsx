@@ -134,6 +134,19 @@ describe('sidebar Desktop parity', () => {
     expect(calls).toContainEqual(['activate', 'bot-1']);
   });
 
+  test('shows the Avi profile of the active instance next to the selector', () => {
+    root = document.createElement('div');
+    document.body.append(root);
+    const props = { collapsed: false, connection: { label: 'Test Avi' }, conversations: [], folders: [], bots: [], tags: [], onCreate() {}, onExit() {}, onSelect() {} };
+    act(() => render(h(ConversationSidebar, { ...props, profile: { id: 'work', name: 'Work', color: '#aa3300' } }), root));
+    const badge = root.querySelector('.instance-bar .instance-profile');
+    expect(badge.textContent).toBe('Work');
+    expect(badge.getAttribute('aria-label')).toBe('Avi profile Work');
+    expect(badge.style.getPropertyValue('--profile-color')).toBe('#aa3300');
+    act(() => render(h(ConversationSidebar, props), root));
+    expect(root.querySelector('.instance-profile')).toBeNull();
+  });
+
   test('archives every thread in the Working group after confirmation', async () => {
     const calls = [];
     root = document.createElement('div');

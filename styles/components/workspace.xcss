@@ -1358,6 +1358,28 @@
       white-space: nowrap;
     }
 
+    > .instance-profile {
+      flex: 0 1 auto;
+      max-width: 40%;
+      min-width: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: .8rem;
+
+      > i {
+        flex: none;
+        color: var(--profile-color, var(--text-secondary));
+      }
+
+      > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
     > .connection-indicator {
       @media (max-width: 860px) {
         min-width: 44px;

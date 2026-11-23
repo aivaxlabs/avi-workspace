@@ -99,7 +99,7 @@ function ThreadRow({ item, selected, status, folderLabel, folderTitle, tagDots, 
 export function ConversationSidebar({
   collapsed, connection, conversations = [], folders = [], models = [], bots, tags,
   sidebarStatus, schedulerSnooze, selectedId,
-  connections = [], onSwitchConnection, switchingConnectionId, connectionStatus, globalClient, conversationClient,
+  connections = [], onSwitchConnection, switchingConnectionId, connectionStatus, globalClient, conversationClient, profile,
   onClose, onCollapse, onCreate, onExit, onSelect,
   onRename, onSearch, onArchive, onDelete, onFork, onSetConversationTags,
   onSaveTags, onSaveFolderColor,
@@ -520,6 +520,7 @@ export function ConversationSidebar({
             const next = connections.find((item) => item.id === event.currentTarget.value);
             if (next) onSwitchConnection(next);
           }}>{connections.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select> : <span class="instance-name">{connection.label}</span>}
+          {profile && <span class="instance-profile" title={`Avi profile: ${profile.name}`} aria-label={`Avi profile ${profile.name}`} style={profile.color ? { '--profile-color': profile.color } : undefined}><i class="ri-user-3-fill" aria-hidden="true" /><span>{profile.name}</span></span>}
           <ConnectionIndicator globalClient={globalClient} conversationClient={conversationClient} status={connectionStatus} switching={switchingConnectionId} />
         </div>}
         <div class="new-chat-control">
