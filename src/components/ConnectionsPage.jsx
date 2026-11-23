@@ -173,7 +173,7 @@ export function ConnectionsPage({ statuses, onEnter, onCheck, onCancelOpen, open
           <header><div><h2>{connection.label}</h2><code title={connection.serverUrl}>{connection.serverUrl}</code></div><span class={`connection-status ${status.status}`}><i />{status.status}</span></header>
           <p>{status.detail || (status.status === 'online' ? 'RPC API v1 available' : 'Remote instance unavailable')}</p>
           <footer>
-            <button class="primary" disabled={(!connection.relay && status.status !== 'online') || openingId !== null} onClick={() => onEnter(connection, [...connections, ...remoteConnections])}>{openingId === connection.id ? 'Opening...' : 'Open workspace'}</button>
+            <button class="primary" disabled={(!connection.relay && status.status === 'offline') || openingId !== null} onClick={() => onEnter(connection, [...connections, ...remoteConnections])}>{openingId === connection.id ? 'Opening...' : 'Open workspace'}</button>
             {openingId === connection.id && <button onClick={() => onCancelOpen?.()}>Cancel</button>}
             {!connection.relay && <><button aria-label={`Check ${connection.label}`} title="Check connection" disabled={status.status === 'checking' || openingId !== null} onClick={() => onCheck(connection)}><i class="ri-refresh-line" /></button>
             <button aria-label={`Edit ${connection.label}`} title="Edit connection" onClick={() => openForm({ ...connection })}><i class="ri-pencil-line" /></button>

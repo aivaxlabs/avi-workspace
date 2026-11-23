@@ -7,7 +7,7 @@ import { FakeSocket as OrpcSocket, ORPC_PROTOCOL } from './orpc-test-helpers.js'
 import { waitForCondition } from './dom-test-helpers.js';
 let App;
 beforeAll(async () => { ({ App } = await import('../src/App.jsx')); });
-import { listConnections, saveConnection } from '../src/storage/connections.js';
+import { deleteConnection, listConnections, loadWorkspaceSnapshot, saveConnection, saveWorkspaceSnapshot } from '../src/storage/connections.js';
 
 const window = new Window({ url: 'http://localhost/' });
 Object.assign(globalThis, {
@@ -315,13 +315,48 @@ describe('App connections and workspace lifecycle', () => {
     expect(await listConnections()).toHaveLength(1);
   });
 
-  test('probing performs only RPC discovery', async () => {
+  test('probing prefetches the sidebar and opening reuses the probe socket', async () => {
     await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
     await renderApp();
     expect(document.querySelector('.connection-status.online')).not.toBeNull();
     expect(FakeSocket.instances).toHaveLength(1);
-    expect(FakeSocket.instances[0].sent.map((request) => request.method.replace('.', ':'))).toEqual(['rpc:discover']);
-    expect(FakeSocket.instances[0].readyState).toBe(3);
+    await waitForCondition('the probe prefetch', () => FakeSocket.instances[0].sent.length === 4);
+    expect(FakeSocket.instances[0].sent.map((request) => request.method.replace('.', ':')).sort()).toEqual(['conversations:list', 'folders:list', 'models:list', 'rpc:discover']);
+    expect(FakeSocket.instances[0].readyState).toBe(1);
+    await openWorkspace();
+    const globalSockets = FakeSocket.instances.filter((socket) => !socket.url.includes('/streams/'));
+    expect(globalSockets).toHaveLength(1);
+    expect(globalSockets[0].sent.filter((request) => request.method.replace('.', ':') === 'rpc:discover')).toHaveLength(1);
+    expect(modelsRequested()).toBe(1);
+  });
+
+  test('reopening shows the saved sidebar snapshot before the connection is ready', async () => {
+    await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
+    await renderApp();
+    await openWorkspace();
+    const [connection] = await listConnections(globalThis.indexedDB);
+    for (let index = 0; index < 50 && !await loadWorkspaceSnapshot(connection, globalThis.indexedDB); index += 1) await act(async () => { await flush(); });
+    expect((await loadWorkspaceSnapshot(connection, globalThis.indexedDB)).conversations).toEqual(CONVERSATIONS);
+    act(() => render(null, root));
+
+    const hold = deferred();
+    FakeSocket.responder = (socket, method) => method === 'rpc:discover' && !socket.url.includes('/streams/') ? hold.promise.then(() => standardResponder(socket, method)) : standardResponder(socket, method);
+    FakeSocket.instances.length = 0;
+    await renderApp();
+    act(() => buttonByText('Open workspace')?.click());
+    await waitForDom('cached workspace selector', 'select[aria-label="Active Avi instance"]');
+    expect(document.body.textContent).toContain('Existing');
+    hold.resolve();
+    await waitForCondition('the cached session to refresh', () => FakeSocket.instances.some((socket) => socket.sent.some((request) => request.method.replace('.', ':') === 'conversations:list')));
+  });
+
+  test('deleting a connection removes its saved snapshot', async () => {
+    const saved = await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
+    await saveWorkspaceSnapshot(saved, { conversations: CONVERSATIONS, discovery: discoveryResult() }, globalThis.indexedDB);
+    expect((await loadWorkspaceSnapshot(saved, globalThis.indexedDB)).conversations).toEqual(CONVERSATIONS);
+    expect(await loadWorkspaceSnapshot({ ...saved, serverUrl: 'http://localhost:1/' }, globalThis.indexedDB)).toBeNull();
+    await deleteConnection(saved.id, globalThis.indexedDB);
+    expect(await loadWorkspaceSnapshot(saved, globalThis.indexedDB)).toBeNull();
   });
 
   test('opening a workspace loads the model catalog exactly once and selects the connection', async () => {
@@ -431,10 +466,7 @@ describe('App connections and workspace lifecycle', () => {
     await saveConnection({ label: 'Alpha', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
     const hold = deferred();
     FakeSocket.responder = (socket, method) => {
-      if (method === 'rpc:discover' && socket.url.includes('18991')) {
-        const [, second] = FakeSocket.instances.filter((item) => item.url.includes('18991'));
-        if (socket === second) return hold.promise;
-      }
+      if (method === 'conversations:list' && socket.url.includes('18991')) return hold.promise.then(() => CONVERSATIONS);
       return standardResponder(socket, method);
     };
     await renderApp();
@@ -447,7 +479,7 @@ describe('App connections and workspace lifecycle', () => {
       betaButton.click();
       await flush(); await flush();
     });
-    hold.resolve(discoveryResult());
+    hold.resolve();
     await waitForDom('workspace selector', 'select[aria-label="Active Avi instance"]');
     const select = document.querySelector('select[aria-label="Active Avi instance"]');
     expect(select).not.toBeNull();
@@ -455,6 +487,7 @@ describe('App connections and workspace lifecycle', () => {
     for (const socket of FakeSocket.instances.filter((item) => item.url.includes('18991'))) {
       expect(socket.readyState).toBe(3);
     }
-    expect(modelsRequested()).toBe(1);
+    const betaSocket = FakeSocket.instances.find((socket) => socket.url.endsWith('18992/rpc') && socket.readyState === 1);
+    expect(betaSocket.sent.filter((request) => request.method === 'models:list')).toHaveLength(1);
   });
 });

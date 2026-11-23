@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConnectionsPage } from './components/ConnectionsPage.jsx';
 import { WorkspacePage } from './components/WorkspacePage.jsx';
-import { METHODS, normalizeModelsResult, supportsMethod, validateDiscovery } from './rpc/contracts.js';
+import { METHODS, normalizeModelsResult, readProfile, supportsMethod, validateDiscovery } from './rpc/contracts.js';
 import { RpcClient } from './rpc/client.js';
 import { toWebSocketUrl } from './rpc/url.js';
-import { listConnections } from './storage/connections.js';
+import { listConnections, loadWorkspaceSnapshot, saveWorkspaceSnapshot } from './storage/connections.js';
 
 const INITIAL_LOAD_TIMEOUT_MS = 30_000;
+const SNAPSHOT_SAVE_INTERVAL_MS = 30_000;
 
 async function loadWorkspaceState(client, discovery, includeModels = false, options = undefined) {
   const [conversations, folders, botsResult, tagsResult, sidebarStatus, modelCatalog] = await Promise.all([
@@ -75,23 +76,70 @@ export function App() {
     };
   }, []);
 
+  function persistSnapshot(current) {
+    if (Date.now() - current.snapshotSavedAt < SNAPSHOT_SAVE_INTERVAL_MS) return;
+    current.snapshotSavedAt = Date.now();
+    saveWorkspaceSnapshot(current.connection, current).catch(() => {});
+  }
+
   async function check(connection) {
-    const previous = probes.current.get(connection.id);
-    previous?.close();
+    probes.current.get(connection.id)?.client.close();
     const client = new RpcClient({ url: toWebSocketUrl(connection.serverUrl), apiKey: connection.apiKey, reconnect: false, timeoutMs: 8_000 });
-    probes.current.set(connection.id, client);
+    const probe = { client, discovery: null, prefetch: null };
+    probes.current.set(connection.id, probe);
     setStatuses((current) => ({ ...current, [connection.id]: { status: 'checking', detail: 'Checking RPC API...' } }));
     try {
       await client.connect();
       const discovery = validateDiscovery(await client.request(METHODS.discover));
-      if (probes.current.get(connection.id) !== client) return;
-      setStatuses((current) => ({ ...current, [connection.id]: { status: 'online', detail: `Avi ${discovery.appVersion} · RPC v${discovery.apiVersion}` } }));
+      if (probes.current.get(connection.id) !== probe) return;
+      probe.discovery = discovery;
+      probe.prefetch = loadWorkspaceState(client, discovery, true).catch(() => null);
+      const profile = readProfile(discovery);
+      setStatuses((current) => ({ ...current, [connection.id]: { status: 'online', detail: `Avi ${discovery.appVersion}${profile ? ` · Profile ${profile.name}` : ''} · RPC v${discovery.apiVersion}` } }));
     } catch (error) {
-      if (probes.current.get(connection.id) === client) setStatuses((current) => ({ ...current, [connection.id]: { status: 'offline', detail: error.message } }));
-    } finally {
+      if (probes.current.get(connection.id) === probe) {
+        probes.current.delete(connection.id);
+        setStatuses((current) => ({ ...current, [connection.id]: { status: 'offline', detail: error.message } }));
+      }
       client.close();
-      if (probes.current.get(connection.id) === client) probes.current.delete(connection.id);
     }
+  }
+
+  function takeProbe(connectionId) {
+    const probe = probes.current.get(connectionId);
+    probes.current.delete(connectionId);
+    for (const other of probes.current.values()) other.client.close();
+    probes.current.clear();
+    if (probe?.prefetch && !probe.client.closed && probe.client.status.status === 'online') return probe;
+    probe?.client.close();
+    return null;
+  }
+
+  async function openSession(token, connection, client, data, availableConnections, cached) {
+    const saved = await listConnections();
+    if (token !== attempt.current) return null;
+    const previous = sessionRef.current;
+    const next = {
+      connection, client, ...data,
+      pendingConversations: new Map(), refreshing: null, refreshFailures: 0, snapshotSavedAt: 0,
+      needsDiscovery: cached,
+      connectionStatus: cached ? { status: 'checking', error: null, problem: false } : { status: 'online' },
+    };
+    sessionRef.current = next;
+    client.addEventListener('status', (event) => {
+      if (sessionRef.current !== next) return;
+      next.connectionStatus = event.detail;
+      if (event.detail.status !== 'online') next.needsDiscovery = true;
+      setSession({ ...next });
+      if (event.detail.status === 'online') refresh().catch(() => {});
+    });
+    const remotes = availableConnections.filter((item) => item.relay);
+    if (connection.relay && !remotes.some((item) => item.id === connection.id)) remotes.push(connection);
+    setConnections([...saved, ...remotes]);
+    setSession({ ...next });
+    if (previous?.client !== client) previous?.client.close();
+    if (previous?.connection.relay) workspaceMemory.current.delete(previous.connection.id);
+    return next;
   }
 
   async function refresh(createdConversation = null) {
@@ -113,6 +161,7 @@ export function App() {
       for (const id of listed) current.pendingConversations.delete(id);
       Object.assign(current, data, { discovery, needsDiscovery: false, conversations: [...current.pendingConversations.values(), ...data.conversations] });
       setSession({ ...current });
+      persistSnapshot(current);
       current.refreshFailures = 0;
       setRefreshError('');
     })();
@@ -129,7 +178,9 @@ export function App() {
     if (sessionRef.current?.connection.id === connection.id && !pendingClient.current) return;
     const token = ++attempt.current;
     pendingClient.current?.close();
-    const client = new RpcClient({ url: connection.relay ? undefined : toWebSocketUrl(connection.serverUrl), relay: connection.relay, apiKey: connection.apiKey, timeoutMs: 8_000 });
+    const probe = connection.relay ? null : takeProbe(connection.id);
+    const client = probe?.client ?? new RpcClient({ url: connection.relay ? undefined : toWebSocketUrl(connection.serverUrl), relay: connection.relay, apiKey: connection.apiKey, timeoutMs: 8_000 });
+    client.reconnect = true;
     pendingClient.current = client;
     setSwitchingConnectionId(connection.id);
     setRefreshError('');
@@ -137,10 +188,21 @@ export function App() {
       if (pendingClient.current === client) setStatuses((current) => ({ ...current, [connection.id]: { ...event.detail, detail: event.detail.problem ? 'We are having connection problems. Retrying...' : 'Connecting...' } }));
     });
     try {
-      await client.connectUntilReady();
-      let discovery;
-      let data;
-      while (token === attempt.current) {
+      let discovery = probe?.discovery;
+      let data = await probe?.prefetch;
+      if (!data) {
+        const cached = probe ? null : await loadWorkspaceSnapshot(connection)
+          .then((snapshot) => snapshot && { ...snapshot, discovery: validateDiscovery(snapshot.discovery) })
+          .catch(() => null);
+        if (token !== attempt.current) { client.close(); return; }
+        if (cached) {
+          if (!await openSession(token, connection, client, cached, availableConnections, true)) { client.close(); return; }
+          client.connectUntilReady().catch(() => {});
+          return;
+        }
+        await client.connectUntilReady();
+      }
+      while (!data && token === attempt.current) {
         try {
           discovery = validateDiscovery(await client.request(METHODS.discover, undefined, { timeoutMs: INITIAL_LOAD_TIMEOUT_MS }));
           data = await loadWorkspaceState(client, discovery, true, { timeoutMs: INITIAL_LOAD_TIMEOUT_MS });
@@ -150,24 +212,9 @@ export function App() {
           await client.connectUntilReady();
         }
       }
-      const saved = await listConnections();
-      if (token !== attempt.current) { client.close(); return; }
-      const previous = sessionRef.current;
-      const next = { connection, client, discovery, ...data, pendingConversations: new Map(), refreshing: null, refreshFailures: 0, needsDiscovery: false, connectionStatus: { status: 'online' } };
-      sessionRef.current = next;
-      client.addEventListener('status', (event) => {
-        if (sessionRef.current !== next) return;
-        next.connectionStatus = event.detail;
-        if (event.detail.status !== 'online') next.needsDiscovery = true;
-        setSession({ ...next });
-        if (event.detail.status === 'online') refresh().catch(() => {});
-      });
-      const remotes = availableConnections.filter((item) => item.relay);
-      if (connection.relay && !remotes.some((item) => item.id === connection.id)) remotes.push(connection);
-      setConnections([...saved, ...remotes]);
-      setSession({ ...next });
-      previous?.client.close();
-      if (previous?.connection.relay) workspaceMemory.current.delete(previous.connection.id);
+      const opened = await openSession(token, connection, client, { discovery, ...data }, availableConnections, false);
+      if (!opened) { client.close(); return; }
+      persistSnapshot(opened);
     } catch (error) {
       client.close();
       if (token !== attempt.current) return;
@@ -215,7 +262,7 @@ export function App() {
     const current = sessionRef.current;
     sessionRef.current = null;
     current?.client.close();
-    for (const client of probes.current.values()) client.close();
+    for (const probe of probes.current.values()) probe.client.close();
     probes.current.clear();
   }, []);
 
