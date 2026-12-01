@@ -19,13 +19,7 @@
     > h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 42px); line-height: 1.15; letter-spacing: -1.4px; font-weight: 600; }
     > p { margin: 0; color: --text-secondary; font-size: 16px; line-height: 1.6; }
   }
-  > .connection-options { display: grid; grid-template-columns: 1.65fr 1fr; border: 1px solid --border-color; border-radius: 14px; overflow: hidden; margin-bottom: 48px;
-    > .aivax-connect { padding: 34px 36px; background: --background-inverse; color: --text-inverse;
-      > .connect-eyebrow { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 650; letter-spacing: 1.2px; opacity: .8; > i { font-size: 17px; } }
-      > h2 { margin: 23px 0 10px; font-size: 25px; font-weight: 550; letter-spacing: -.6px; }
-      > p { max-width: 47ch; margin: 0 0 24px; line-height: 1.7; opacity: .8; }
-      > button { background: #f9b635; color: #17130b; }
-    }
+  > .connection-options { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid --border-color; border-radius: 14px; overflow: hidden; margin-bottom: 48px;
     > .direct-connect { display: flex; flex-direction: column; align-items: flex-start; padding: 34px 32px; background: --background-secondary;
       > i { font-size: 26px; color: --text-secondary; }
       > h2 { margin: 20px 0 10px; font-size: 20px; font-weight: 550; letter-spacing: -.4px; }
@@ -74,11 +68,6 @@
 .modal-backdrop { position: fixed; z-index: 40; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: rgb(0 0 0 / .58); }
 .connection-dialog { min-width: 0; width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 22px; border: 1px solid --border-color; border-radius: 9px; background: --background-elevated; box-shadow: 0 22px 70px rgb(0 0 0 / .35);
   > header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 20px; > div { min-width: 0; } h2 { margin: 0 0 4px; font-size: --font-xl; } p { margin: 0; color: --text-secondary; font-size: --font-xs; } button { flex: 0 0 34px; width: 34px; height: 34px; background: transparent; } }
-  .aivax-devices { max-height: 40vh; overflow: auto; list-style: none; padding: 0;
-    > li { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid --border-color; overflow-wrap: anywhere;
-      > code, > small { color: --text-secondary; }
-    }
-  }
   > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-top: 14px; color: --text-secondary; font-size: --font-xs; input { min-width: 0; width: 100%; height: 38px; padding: 0 11px; border: 1px solid --border-color; border-radius: 6px; background: --background-primary; } }
   > footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; button { height: 36px; padding: 0 14px; border-radius: 6px; background: --item-hover; } button.primary { background: --primary-color; } }
 }
@@ -91,8 +80,7 @@
     > .connections-header { gap: 12px; padding-bottom: 16px; > .wordmark { font-size: 16px; gap: 6px; } }
     > .connections-intro { margin-top: 32px; margin-bottom: 24px; > h1 { letter-spacing: -.8px; } }
     > .connection-options { grid-template-columns: minmax(0, 1fr); margin-bottom: 32px;
-      > .aivax-connect, > .direct-connect { padding: 26px 22px; }
-      > .direct-connect { > i { display: none; } > h2 { margin-top: 0; } }
+      > .direct-connect { padding: 26px 22px; > i { display: none; } > h2 { margin-top: 0; } }
     }
     > .connections-list-heading { flex-wrap: wrap; }
     > .connection-grid { grid-template-columns: minmax(0, 1fr); }

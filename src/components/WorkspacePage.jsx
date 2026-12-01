@@ -207,7 +207,7 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
     const emptyState = recoverConversationState({});
     stateRef.current = emptyState;
     setState(emptyState);
-    const socket = new RpcClient({ url: connection.relay ? undefined : toWebSocketUrl(connection.serverUrl, conversationSocketPath(selectedId)), relay: connection.relay, path: conversationSocketPath(selectedId), apiKey: connection.apiKey });
+    const socket = new RpcClient({ url: toWebSocketUrl(connection.serverUrl, conversationSocketPath(selectedId)), apiKey: connection.apiKey });
     setConversationDiscovery(null);
     setConversationConnectionProblem(false);
     setConversationStatus('checking');
