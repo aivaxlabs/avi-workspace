@@ -3,7 +3,7 @@ import { Window } from 'happy-dom';
 import { IDBFactory } from 'fake-indexeddb';
 import { act } from 'preact/test-utils';
 import { h, render } from 'preact';
-import { FakeSocket as OrpcSocket, ORPC_PROTOCOL } from './orpc-test-helpers.js';
+import { FakeSocket as OrpcSocket } from './orpc-test-helpers.js';
 import { waitForCondition } from './dom-test-helpers.js';
 let App;
 beforeAll(async () => { ({ App } = await import('../src/App.jsx')); });
@@ -27,22 +27,6 @@ const discoveryResult = () => ({ appVersion: '9.9.9', versions: { rpc: 1 }, meth
 
 class FakeSocket extends OrpcSocket {
   static responder = null;
-
-  constructor(url, protocols) {
-    super(url, protocols);
-    this.handshake = null;
-  }
-
-  onControl(request) {
-    if (request.type === 'avi-remote-open') {
-      this.handshake = request;
-      this.url = `ws://local${request.path}`;
-      queueMicrotask(() => {
-        this.message({ type: 'avi-remote-ready', version: 3, protocol: ORPC_PROTOCOL });
-        if (request.path.includes('/streams/')) this.message({ method: 'conversation:ready', params: {} });
-      });
-    }
-  }
 
   async respond(socket, request) {
     try {
@@ -209,55 +193,6 @@ describe('App connections and workspace lifecycle', () => {
     }
   });
 
-  test('account approval lists relay devices before opening independent global and conversation consumers', async () => {
-    const originalFetch = globalThis.fetch;
-    const tickets = [];
-    globalThis.fetch = async (url, options) => {
-      if (url.endsWith('/auth/login')) return Response.json({ data: { accessToken: 'account-token' } });
-      if (url.endsWith('/tickets')) {
-        tickets.push(options);
-        return Response.json({ ticket: 'a'.repeat(64), expiresAt: Date.now() + 60000, protocol: 'avi-relay-v1', websocketUrl: 'wss://avi-relay.aivax.net/v1/relays/11111111-1111-1111-1111-111111111111/laptop/connect' }, { status: 201 });
-      }
-      return Response.json({ avis: [{ deviceId: 'laptop', name: 'Laptop', connectedAt: 1, expiresAt: Date.now() + 60000, consumers: 0 }] });
-    };
-    try {
-      await renderApp();
-      await act(async () => { buttonByText('Login with AIVAX').click(); await flush(); });
-      await act(async () => { const input = document.querySelector('[name="loginKey"]'); input.value = 'login-key'; input.dispatchEvent(new window.Event('input', { bubbles: true })); });
-      await act(async () => { document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
-      await waitForCondition('the relay device list', () => document.querySelector('.aivax-devices'));
-      await act(async () => { document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); });
-      await waitForCondition('the approved relay device', () => buttonByText('Open workspace'));
-      await act(async () => { buttonByText('Open workspace').click(); await flush(); });
-      await waitForDom('workspace selector', 'select[aria-label="Active Avi instance"]');
-      expect(document.querySelector('select[aria-label="Active Avi instance"]')).not.toBeNull();
-      const global = FakeSocket.instances.find((socket) => socket.handshake?.path === '/rpc');
-      expect(global.handshake).toEqual({ type: 'avi-remote-open', version: 3, protocol: ORPC_PROTOCOL, path: '/rpc' });
-      const thread = [...document.querySelectorAll('button')].find((button) => button.textContent.includes('Existing'));
-      expect(thread).toBeDefined();
-      await act(async () => { thread.click(); await flush(); });
-      const started = Date.now();
-      while (!FakeSocket.instances.some((socket) => socket.handshake?.path === '/rpc/conversations/streams/thread-1' && socket.sent.some((request) => request.method.replace('.', ':') === 'conversations:context'))) {
-        if (Date.now() - started > 2000) throw new Error('Timed out waiting for conversation context.');
-        await act(async () => { await flush(); });
-      }
-      const stream = FakeSocket.instances.find((socket) => socket.handshake?.path === '/rpc/conversations/streams/thread-1');
-      expect(stream).toBeDefined();
-      expect(stream).not.toBe(global);
-      expect(stream.sent.map((request) => request.method.replace('.', ':'))).toContain('conversations:context');
-      expect(tickets).toHaveLength(2);
-      expect(tickets.every((entry) => entry.headers.Authorization === 'Bearer account-token')).toBe(true);
-      expect(await listConnections()).toEqual([]);
-      await act(async () => { buttonByText('Connections').click(); await flush(); });
-      const closingStarted = Date.now();
-      while (global.readyState !== 3 || stream.readyState !== 3) {
-        if (Date.now() - closingStarted > 2000) throw new Error('Timed out waiting for relay shutdown.');
-        await act(async () => { await flush(); });
-      }
-      expect(global.readyState).toBe(3);
-      expect(stream.readyState).toBe(3);
-    } finally { globalThis.fetch = originalFetch; }
-  });
   test('Retry revives both closed channels without replacing the composer or losing its draft', async () => {
     await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
     await renderApp();

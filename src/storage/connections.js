@@ -2,7 +2,6 @@ import { normalizeServerUrl } from '../rpc/url.js';
 
 const DATABASE_NAME = 'avi-workspace-connections';
 const DATABASE_VERSION = 3;
-const ACCOUNT_STORE = 'aivax-account';
 const STORE_NAME = 'connections';
 const SNAPSHOT_STORE = 'workspace-snapshots';
 const SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -16,7 +15,6 @@ function openDatabase(indexedDB = globalThis.indexedDB) {
     request.onupgradeneeded = () => {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE_NAME)) database.createObjectStore(STORE_NAME, { keyPath: 'id' });
-      if (!database.objectStoreNames.contains(ACCOUNT_STORE)) database.createObjectStore(ACCOUNT_STORE);
       if (!database.objectStoreNames.contains(SNAPSHOT_STORE)) database.createObjectStore(SNAPSHOT_STORE);
     };
     request.onsuccess = () => resolve(request.result);
@@ -88,34 +86,6 @@ export async function deleteConnection(id, indexedDB) {
     const transaction = database.transaction([STORE_NAME, SNAPSHOT_STORE], 'readwrite');
     transaction.objectStore(STORE_NAME).delete(id);
     transaction.objectStore(SNAPSHOT_STORE).delete(id);
-    await transactionDone(transaction);
-  } finally {
-    database.close();
-  }
-}
-
-export async function loadAivaxAccessToken() {
-  const database = await openDatabase();
-  try {
-    return await requestResult(database.transaction(ACCOUNT_STORE).objectStore(ACCOUNT_STORE).get('accessToken')) || '';
-  } finally {
-    database.close();
-  }
-}
-
-export async function saveAivaxAccessToken(token) {
-  const database = await openDatabase();
-  try {
-    const transaction = database.transaction([ACCOUNT_STORE, SNAPSHOT_STORE], 'readwrite');
-    const store = transaction.objectStore(ACCOUNT_STORE);
-    if (token) store.put(token, 'accessToken');
-    else {
-      store.delete('accessToken');
-      const snapshots = transaction.objectStore(SNAPSHOT_STORE);
-      snapshots.getAllKeys().onsuccess = (event) => {
-        for (const key of event.target.result) if (String(key).startsWith('relay:')) snapshots.delete(key);
-      };
-    }
     await transactionDone(transaction);
   } finally {
     database.close();

@@ -42,7 +42,7 @@ export function ConnectionIndicator({ globalClient, conversationClient, status, 
     <button type="button" class={`connection-indicator ${state}${slow ? ' slow' : ''}`} aria-label={label} title={label} aria-haspopup="dialog" onClick={() => setOpen(true)}><i class={icon} aria-hidden="true" /></button>
     {open && createPortal(<DialogShell title="Connection details" onClose={() => setOpen(false)}>
       <div class="connection-details">
-        <p class="connection-summary"><strong>{switching ? 'Switching instance' : state === 'online' ? slow ? 'Connected · slow response' : 'Connected' : state === 'checking' ? 'Connecting' : 'Disconnected'}</strong><span>{globalClient?.relay ? 'Via Avi Relay' : 'Direct WebSocket'} · ORPC/1</span></p>
+        <p class="connection-summary"><strong>{switching ? 'Switching instance' : state === 'online' ? slow ? 'Connected · slow response' : 'Connected' : state === 'checking' ? 'Connecting' : 'Disconnected'}</strong><span>Direct WebSocket · ORPC/1</span></p>
         {status?.error && <p role="alert">{status.error}</p>}
         <dl>
           <div><dt>Round trip (min / avg / max)</dt><dd>{completed > 0 ? `${Math.round(latencyMin)} / ${Math.round(latencyAvg)} / ${Math.round(latencyMax)} ms${stale ? ' (stale)' : ''}` : 'Waiting for a response'}</dd></div>

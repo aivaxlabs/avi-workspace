@@ -1,7 +1,6 @@
 import { RPC_PROTOCOL } from './contracts.js';
 import { OrpcPeer, OrpcError, utf8Text } from './orpc.js';
 import { createAuthProtocols } from './url.js';
-import { RelaySocket } from './relay-socket.js';
 
 export class RpcError extends Error {
   constructor(message, code, data) {
@@ -15,14 +14,12 @@ export class RpcError extends Error {
 const RESUME_PROBE_MS = 5_000;
 
 export class RpcClient extends EventTarget {
-  constructor({ url, apiKey, relay = null, path = '/rpc', timeoutMs = 60_000, reconnect = true, WebSocketImpl = globalThis.WebSocket }) {
+  constructor({ url, apiKey, timeoutMs = 60_000, reconnect = true, WebSocketImpl = globalThis.WebSocket }) {
     super();
     this.url = url;
-    this.relay = relay;
     this.apiKey = apiKey;
-    this.path = path;
     this.stableTimer = null;
-    this.protocols = this.relay ? null : createAuthProtocols(apiKey);
+    this.protocols = createAuthProtocols(apiKey);
     this.timeoutMs = timeoutMs;
     this.reconnect = reconnect;
     this.WebSocketImpl = WebSocketImpl;
@@ -92,9 +89,7 @@ export class RpcClient extends EventTarget {
     this.reconnectTimer = null;
     this.dispatchStatus('checking');
     this.connectPromise = new Promise((resolve, reject) => {
-      const socket = this.relay
-        ? new RelaySocket({ ...this.relay, path: this.path, WebSocketImpl: this.WebSocketImpl })
-        : new this.WebSocketImpl(this.url, this.protocols);
+      const socket = new this.WebSocketImpl(this.url, this.protocols);
       this.socket = socket;
       let opened = false;
       const openingTimer = setTimeout(() => {
@@ -115,8 +110,8 @@ export class RpcClient extends EventTarget {
       const onOpen = () => {
         if (socket.protocol !== RPC_PROTOCOL) {
           rejectInitial(new Error(`Server selected unsupported WebSocket protocol ${socket.protocol || 'none'}.`));
-          if (!this.relay) this.closed = true;
-          socket.close(1002, 'Unsupported subprotocol', Boolean(this.relay));
+          this.closed = true;
+          socket.close(1002, 'Unsupported subprotocol');
           return;
         }
         opened = true;
@@ -165,7 +160,7 @@ export class RpcClient extends EventTarget {
       if (this.closed || this.disposed) return this;
       if (this.socket === socket && socket.readyState === this.WebSocketImpl.OPEN) {
         const reason = 'Connection stalled after resume';
-        this.handleClose({ code: 1006, reason, retryable: true }, socket);
+        this.handleClose({ code: 1006, reason }, socket);
         this.socket = null;
         try { socket.close(1000, reason); } catch {}
         clearTimeout(this.reconnectTimer);
@@ -243,10 +238,9 @@ export class RpcClient extends EventTarget {
     if (this.socket !== source || this.disposed) return;
     clearTimeout(this.stableTimer);
     this.failures++;
-    if ([1002, 1008, 1009, 4003].includes(event.code) || event.retryable === false) {
-      // Direct authentication rejections need the user; relay sessions renew tickets and retry every
-      // failure, so protocol, limit, and relay authentication rejections restart after a longer backoff.
-      if (event.code === 4003 && !this.relay) this.closed = true;
+    if ([1002, 1008, 1009, 4003].includes(event.code)) {
+      // Authentication rejections need the user; protocol and limit rejections restart after a longer backoff.
+      if (event.code === 4003) this.closed = true;
       else this.reconnectAttempt = Math.max(this.reconnectAttempt, 3);
       this.peer.terminate(new OrpcError(event.reason || 'Channel rejected', event.code === 1009 ? 'LIMIT' : 'PROTOCOL'));
     } else this.peer.channelFailed();
@@ -261,9 +255,7 @@ export class RpcClient extends EventTarget {
 
   scheduleReconnect(delayMs = null) {
     if (this.closed || this.reconnectTimer) return;
-    const delay = delayMs ?? (this.relay
-      ? Math.min(1_000 * (2 ** Math.min(this.reconnectAttempt++, 5)), 30_000) * (0.75 + Math.random() * 0.25)
-      : Math.min(1_000 * (2 ** Math.min(this.reconnectAttempt++, 4)), 15_000));
+    const delay = delayMs ?? Math.min(1_000 * (2 ** Math.min(this.reconnectAttempt++, 4)), 15_000);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (!this.closed) this.connect().catch(() => this.scheduleReconnect());

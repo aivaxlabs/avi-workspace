@@ -115,7 +115,7 @@ export function App() {
     return null;
   }
 
-  async function openSession(token, connection, client, data, availableConnections, cached) {
+  async function openSession(token, connection, client, data, cached) {
     const saved = await listConnections();
     if (token !== attempt.current) return null;
     const previous = sessionRef.current;
@@ -133,12 +133,9 @@ export function App() {
       setSession({ ...next });
       if (event.detail.status === 'online') refresh().catch(() => {});
     });
-    const remotes = availableConnections.filter((item) => item.relay);
-    if (connection.relay && !remotes.some((item) => item.id === connection.id)) remotes.push(connection);
-    setConnections([...saved, ...remotes]);
+    setConnections(saved);
     setSession({ ...next });
     if (previous?.client !== client) previous?.client.close();
-    if (previous?.connection.relay) workspaceMemory.current.delete(previous.connection.id);
     return next;
   }
 
@@ -174,12 +171,12 @@ export function App() {
     finally { if (current.refreshing === pending) current.refreshing = null; }
   }
 
-  async function enter(connection, availableConnections = connections) {
+  async function enter(connection) {
     if (sessionRef.current?.connection.id === connection.id && !pendingClient.current) return;
     const token = ++attempt.current;
     pendingClient.current?.close();
-    const probe = connection.relay ? null : takeProbe(connection.id);
-    const client = probe?.client ?? new RpcClient({ url: connection.relay ? undefined : toWebSocketUrl(connection.serverUrl), relay: connection.relay, apiKey: connection.apiKey, timeoutMs: 8_000 });
+    const probe = takeProbe(connection.id);
+    const client = probe?.client ?? new RpcClient({ url: toWebSocketUrl(connection.serverUrl), apiKey: connection.apiKey, timeoutMs: 8_000 });
     client.reconnect = true;
     pendingClient.current = client;
     setSwitchingConnectionId(connection.id);
@@ -196,7 +193,7 @@ export function App() {
           .catch(() => null);
         if (token !== attempt.current) { client.close(); return; }
         if (cached) {
-          if (!await openSession(token, connection, client, cached, availableConnections, true)) { client.close(); return; }
+          if (!await openSession(token, connection, client, cached, true)) { client.close(); return; }
           client.connectUntilReady().catch(() => {});
           return;
         }
@@ -212,7 +209,7 @@ export function App() {
           await client.connectUntilReady();
         }
       }
-      const opened = await openSession(token, connection, client, { discovery, ...data }, availableConnections, false);
+      const opened = await openSession(token, connection, client, { discovery, ...data }, false);
       if (!opened) { client.close(); return; }
       persistSnapshot(opened);
     } catch (error) {
@@ -273,7 +270,6 @@ export function App() {
     const current = sessionRef.current;
     sessionRef.current = null;
     current?.client.close();
-    if (current?.connection.relay) workspaceMemory.current.delete(current.connection.id);
     setSession(null);
     setConnections([]);
     setSwitchingConnectionId(null);

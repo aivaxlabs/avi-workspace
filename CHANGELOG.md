@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** the AIVAX Relay access path was removed because the public relay was retired. The AIVAX account login, device discovery, the saved account token, the `relay` connection field, the RelaySocket transport and the relay end-to-end script are gone, together with their tests. Remote access is now an HTTPS tunnel you run yourself at the root of its origin, or a direct loopback/LAN/VPN connection; both are entered as an ordinary `http:`/`https:` connection and need only the Avi API key. ORPC remains the transport for the Workspace and for the Desktop local RPC.
+
 ### Added
 
 - Read-only permission mode in the Composer and in bot create/edit forms, which now send the persisted bot `permissionMode`; unknown Composer values still fall back to "Approve for me".
@@ -13,7 +17,7 @@
 - The instance selector shows the Avi profile name and color returned by `rpc:discover`; the connection check also lists the profile.
 - The streaming status line shows the goal of the latest tool call or the model's bold reasoning status instead of always showing "Thinking".
 - Opening a workspace reuses the Connections check socket and the sidebar it prefetched, instead of reconnecting and loading again.
-- Reopening an instance shows its last sidebar snapshot from IndexedDB immediately and refreshes it once connected. Snapshots expire after 7 days and are removed when the connection is deleted or, for relay instances, on AIVAX logout.
+- Reopening an instance shows its last sidebar snapshot from IndexedDB immediately and refreshes it once connected. Snapshots expire after 7 days and are removed when the connection is deleted.
 
 ### Changed
 
@@ -25,8 +29,6 @@
 ### Fixed
 
 - Nested `:::` directive containers that reuse the parent's fence length no longer close the parent early, and an `avi-file-mention` without content renders as a file reference instead of literal text.
-- Relay connections retry automatically after every failure, including AIVAX authorization rejections, invalid tickets or handshakes, Remote rejections, and close codes `1002`, `1008`, `1009`, and `4003`; severe failures use a longer backoff instead of stopping. Direct connections still pause on authentication rejection.
-- Relay sends are queued and paced to 100 messages / 3 MiB per sliding second instead of closing the channel when the per-second budget is reached, which avoids relay `1008` traffic closes.
 - The mobile auxiliary panel no longer lets the page be zoomed with pinch or double-tap gestures while it is open; one-finger scrolling inside the panel is unchanged.
 - The mobile model sheet shows the model and effort selected by the Intelligence slider, places the Effort choices above the model list, and no longer repeats model IDs.
 
