@@ -1,7 +1,7 @@
 # Avi Workspace Web agent guide
 
 ## Project overview
-- This is a static Preact/Vite browser client for operating an Avi instance through the browser-safe JSON-RPC WebSocket API.
+- This is a static Preact/Vite browser client for operating an Avi instance through its browser-safe RPC API: direct WebSocket with ORPC Draft 2 binary frames carrying JSON payloads.
 - It targets RPC API v1 only. It is not an Electron port and has no direct access to the Avi host filesystem.
 - `README.md` is the authoritative feature, protocol, security, and persistence overview.
 
@@ -43,3 +43,4 @@ Run from the project root with Bun:
 
 ## Instruction map
 - `styles/AGENTS.md` — Cascadium authoring, organization, generated CSS, and style validation.
+- [AGENTS.CodeMap.md](AGENTS.CodeMap.md) — source entry points, focused tests, and static deployment.
