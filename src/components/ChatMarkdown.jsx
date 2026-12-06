@@ -12,8 +12,10 @@ import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import { VFile } from 'vfile';
 import DOMPurify from 'dompurify';
 import { remarkAviDirectives } from '../lib/markdown-directives.js';
+import { ChatSecret } from './ChatSecret.jsx';
 
 const directiveProperties = {
+  'avi-secret': ['value', 'inline'],
   'avi-callout': ['kind', 'title', 'inline'],
   'avi-finding': ['level', 'title'],
   'avi-chart': ['chartType', 'title', 'chartData'],
@@ -132,6 +134,7 @@ function AsyncVisualization({ source, displayMode, kind }) {
 }
 
 const components = {
+  'avi-secret': ChatSecret,
   'avi-callout': ({ kind, title, inline, children }) => inline
     ? <span class={`visual-inline-callout callout-${kind}`}><i class={CALLOUT_ICONS[kind]} aria-hidden="true" /><span>{children?.length ? children : title}</span></span>
     : <h3 class={`visual-heading callout-${kind}`}><i class={CALLOUT_ICONS[kind]} aria-hidden="true" />{children?.length ? children : title}</h3>,

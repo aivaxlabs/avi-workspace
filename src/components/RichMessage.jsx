@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ChatMarkdown } from './ChatMarkdown.jsx';
+import { SecretMessageScope } from './ChatSecret.jsx';
 import { useModalFocus } from '../lib/use-modal-focus.js';
 import { buildMessageTimeline, formatWorkedDuration, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline, streamingStatusLabel } from '../lib/message-timeline.js';
 import { attachmentReadParams, METHODS, normalizeAttachmentChunk, supportsMethod } from '../rpc/contracts.js';
@@ -281,7 +282,7 @@ function WorkedBlock({ items, messages, message, startedAt, client, discovery })
         return structured
           ? <section key={workedMessage.id} class={`rich-segment ${structured.type}`} aria-label={structured.type === 'subagent-report' ? `Report from ${structured.title}` : `Message from thread ${structured.sourceThreadId}`}>
             <strong>{structured.type === 'subagent-report' ? structured.title : 'Cross-thread message'}</strong>
-            <MarkdownBlock text={structured.body} />
+            <SecretMessageScope><MarkdownBlock text={structured.body} /></SecretMessageScope>
           </section>
           : <RichMessage key={workedMessage.id} message={workedMessage} client={client} discovery={discovery} />;
       })}
@@ -311,10 +312,10 @@ export function RichMessage({ message, workedMessages = [], workedStartedAt, cli
   }
 
   return <article class={`message assistant ${message.status ?? ''}`} data-message-id={message.id}>
-    <div class="assistant-timeline">
+    <SecretMessageScope key={message.id}><div class="assistant-timeline">
       {(workedItems.length > 0 || workedMessages.length > 0) && <WorkedBlock items={workedItems} messages={workedMessages} message={message} startedAt={workedStartedAt} client={client} discovery={discovery} />}
       <TimelineItems items={finalItems} client={client} discovery={discovery} streaming={streaming} />
-    </div>
+    </div></SecretMessageScope>
     <AttachmentList attachments={message.attachments ?? []} messageId={message.id} client={client} discovery={discovery} assistant />
     {!streaming && message.role === 'assistant' && <div class="message-actions">
       <button type="button" aria-label={copied ? 'Response copied' : 'Copy response'} title={copied ? 'Copied' : 'Copy response'} disabled={!timeline.some((item) => item.type === 'content' && item.text)} onClick={async () => {

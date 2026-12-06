@@ -7,8 +7,12 @@ const window = new Window({ url: 'http://localhost/' });
 window.document.write('<!doctype html><html><head></head><body></body></html>');
 Object.assign(globalThis, { window, document: window.document, navigator: window.navigator, HTMLElement: window.HTMLElement, Node: window.Node });
 let ChatMarkdown;
+let RichMessage;
 let root;
-beforeAll(async () => { ({ ChatMarkdown } = await import('../src/components/ChatMarkdown.jsx')); });
+beforeAll(async () => {
+  ({ ChatMarkdown } = await import('../src/components/ChatMarkdown.jsx'));
+  ({ RichMessage } = await import('../src/components/RichMessage.jsx'));
+});
 afterEach(() => { if (root) act(() => render(null, root)); document.body.replaceChildren(); });
 
 function show(text) {
@@ -16,6 +20,40 @@ function show(text) {
   act(() => render(h(ChatMarkdown, { text }), root));
   return root;
 }
+
+test('copies and toggles hidden values and reveals only the selected message', async () => {
+  show('');
+  const message = (id, content) => h(RichMessage, { message: { id, role: 'assistant', status: 'completed', content, segments: [] } });
+  act(() => render([
+    message('first', 'Inline :secret[mock-inline] example.\n\n:::secret\nmock-line-one\nmock-line-two\n:::'),
+    message('second', '::secret{value="mock-other"}'),
+  ], root));
+  const first = root.querySelector('[data-message-id="first"]');
+  const second = root.querySelector('[data-message-id="second"]');
+  expect(first.querySelector('span.chat-secret').tagName).toBe('SPAN');
+  expect(first.querySelector('div.chat-secret').tagName).toBe('DIV');
+  expect(root.innerHTML).not.toContain('mock-');
+
+  const [copy, view, options] = first.querySelectorAll('.chat-secret button');
+  const original = navigator.clipboard.writeText;
+  try {
+    const copied = [];
+    navigator.clipboard.writeText = async (value) => copied.push(value);
+    await act(async () => copy.click());
+    expect(copied).toEqual(['mock-inline']);
+    expect(first.textContent).not.toContain('mock-inline');
+  } finally { navigator.clipboard.writeText = original; }
+
+  act(() => view.click());
+  expect(first.textContent).toContain('mock-inline');
+  act(() => view.click());
+  expect(first.textContent).not.toContain('mock-inline');
+  act(() => options.click());
+  act(() => first.querySelector('[role="menuitem"]').click());
+  expect(first.textContent).toContain('mock-inline');
+  expect(first.textContent).toContain('mock-line-one\nmock-line-two');
+  expect(second.textContent).not.toContain('mock-other');
+});
 
 test('renders headings, copyable content, file references and diffs', async () => {
   show('::callout[Keep **backups**]{kind="warning"}\n\n::finding[Unsafe input]{level="P1"}\n\n::avi-copy{label="Command" value="bun test"}\n\nSee :fileref{path="./src/App.jsx" line-from="2" line-to="4"}.\n\n:::avi-diff{title="Change"}\n```diff\n-old\n+new\n```\n:::\n\n:::avi-file-mention{path="./src/App.jsx"}\n**Excerpt**\n:::');

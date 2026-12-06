@@ -207,6 +207,76 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     }
 }
 /* components\visualizations.xcss */
+.markdown .chat-secret {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: .2rem .45rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--background-secondary);
+    color: var(--text-primary);
+    font-size: .85em;
+}
+
+.markdown .chat-secret.is-inline {
+    display: inline-flex;
+    padding-block: 0;
+}
+
+.markdown .chat-secret:not(.is-inline) > code:not([hidden]) {
+    flex-basis: 100%;
+}
+
+.markdown .chat-secret > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.markdown .chat-secret > code[hidden] {
+    display: none;
+}
+
+.markdown .chat-secret > .chat-secret-label, .markdown .chat-secret > .chat-secret-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.markdown .chat-secret > .chat-secret-actions > .chat-secret-view {
+    display: inline-flex;
+    position: relative;
+}
+
+.markdown .chat-secret > .chat-secret-actions > .chat-secret-view > .chat-secret-menu {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 2;
+    padding: .2rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--background-secondary);
+    white-space: nowrap;
+}
+
+.markdown .chat-secret > .chat-secret-actions button {
+    border: 0;
+    border-radius: 4px;
+    padding: .15rem .35rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.markdown .chat-secret > .chat-secret-actions button:hover:not(:disabled) {
+    background: var(--item-active);
+}
+
 .markdown .visual-heading {
     display: flex;
     align-items: baseline;

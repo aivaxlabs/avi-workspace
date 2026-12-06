@@ -61,6 +61,8 @@ Global instance status and the periodic projection refresh run serialized, so a 
 
 Chat Markdown supports Avi block and inline callouts, findings, bar/line/pie/progress charts, copyable text, diffs, file references and excerpts, tabs, bot and thread mentions, Mermaid diagrams, and LaTeX equations. Nested `:::` containers that reuse the same fence length are repaired before parsing, and a file excerpt without content renders as a file reference. Mentions show the bot or thread name and open that thread. Invalid or incomplete directives remain literal text while streaming; fenced examples remain code. Raw HTML is not rendered, and Markdown links and attributes are sanitized. File references display host-relative paths only; they do not read or open host files.
 
+Use `:secret[example]` inline, `::secret[example]` on its own line, or a `:::secret` container closed with `:::` for a multiline value. **Copy** copies the value, **View** toggles it, and **View all** reveals the secrets in the current assistant message. This only hides the value on screen; the underlying message is unchanged.
+
 Mermaid and KaTeX load on demand from bundled assets. Mermaid uses strict mode and sanitized SVG images; links, HTML, external resources, and diagram configuration directives are rejected. Equations use KaTeX with trust disabled and native MathML output, preserving the production policy against inline styles. Failed visualizations retain their source. The PWA shell cache also includes these bundled assets for offline rendering; they increase its installation download size.
 
 ## Installable PWA
