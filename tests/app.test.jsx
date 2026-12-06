@@ -330,6 +330,46 @@ describe('App connections and workspace lifecycle', () => {
     expect(modelsRequested()).toBe(1);
   });
 
+  test('shows important unread bot messages and refreshes the badge after marking the thread seen', async () => {
+    await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
+    const botThread = { id: 'bot-thread', title: 'Release bot', model: 'model:one' };
+    let importantUnreadCount = 2;
+    const seen = [];
+    FakeSocket.responder = (socket, method, params) => {
+      if (method === 'rpc:discover' && !socket.url.includes('/streams/')) {
+        return { ...discoveryResult(), scope: 'global', methods: [...BASE_METHODS, 'bots:list', 'sidebar:mark-seen'] };
+      }
+      if (method === 'conversations:list') return [...CONVERSATIONS, botThread];
+      if (method === 'bots:list') return { bots: [
+        { id: 'release', name: 'Release bot', conversationId: botThread.id, attentionCount: 5, importantUnreadCount },
+        { id: 'review', name: 'Review bot', importantUnreadCount: 1 },
+        { id: 'monitor', name: 'Monitor bot', attentionCount: 3 },
+      ] };
+      if (method === 'sidebar:mark-seen') {
+        seen.push(params.conversationId);
+        if (params.conversationId === botThread.id) importantUnreadCount = 0;
+        return { completedUnseenConversationIds: [] };
+      }
+      return standardResponder(socket, method);
+    };
+
+    await renderApp();
+    await openWorkspace();
+    const [release, review, monitor] = document.querySelectorAll('.bot-open');
+    expect(release.querySelector('.bot-attention')?.textContent).toBe('2');
+    expect(release.getAttribute('aria-label')).toContain('2 important unread messages');
+    expect(review.querySelector('.bot-attention')?.textContent).toBe('1');
+    expect(review.getAttribute('aria-label')).toEndWith(', 1 important unread message');
+    expect(monitor.querySelector('.bot-attention')).toBeNull();
+
+    act(() => release.click());
+    await waitForCondition('the bot badge to clear after reading', () => release.querySelector('.bot-status') !== null);
+    expect(seen).toContain(botThread.id);
+    expect(release.querySelector('.bot-attention')).toBeNull();
+    expect(release.getAttribute('aria-label')).toBe('Release bot — Active');
+    expect(review.querySelector('.bot-attention')?.textContent).toBe('1');
+  });
+
   test('reopening shows the saved sidebar snapshot before the connection is ready', async () => {
     await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' }, globalThis.indexedDB);
     await renderApp();

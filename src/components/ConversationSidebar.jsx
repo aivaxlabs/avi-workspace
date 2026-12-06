@@ -554,13 +554,17 @@ export function ConversationSidebar({
                 {botsWithStatus.map((bot) => {
                   const menuOpen = menu?.kind === 'bot' && menu.id === bot.id;
                   const snoozed = snoozeRemainingText(bot.snooze);
+                  const { importantUnreadCount } = bot;
+                  const importantUnreadLabel = importantUnreadCount > 0
+                    ? `${importantUnreadCount} important unread message${importantUnreadCount === 1 ? '' : 's'}`
+                    : '';
                   const avatarSeed = [...(bot.iconSeed || bot.id || bot.name)].reduce((seed, char) => (seed * 31 + char.charCodeAt(0)) >>> 0, 0);
                   return (
                     <li key={bot.id} class={`bot-row${bot.conversationId === selectedId ? ' active' : ''}${menuOpen ? ' menu-open' : ''}`}>
                       <button
                         type="button"
                         class="bot-open"
-                        aria-label={`${bot.name} — ${bot.status.label}`}
+                        aria-label={`${bot.name} — ${bot.status.label}${importantUnreadLabel ? `, ${importantUnreadLabel}` : ''}`}
                         disabled={!bot.conversationId}
                         title={bot.conversationId ? `${bot.name} — ${snoozed ? `Snoozed ${snoozed}` : bot.status.label}` : 'This bot has no conversation yet'}
                         onClick={() => { if (bot.conversationId) { onSelect(bot.conversationId); onClose?.(); } }}
@@ -573,7 +577,7 @@ export function ConversationSidebar({
                           </g>
                         </svg>
                         <span><strong>{bot.name}</strong><small class="sr-only">{snoozed ? `Snoozed ${snoozed}` : bot.status.label}</small></span>
-                        {bot.attentionCount > 0 ? <b class="bot-attention" aria-label={`${bot.attentionCount} action${bot.attentionCount === 1 ? '' : 's'} need attention`}>{bot.attentionCount}</b>
+                        {importantUnreadLabel ? <b class="bot-attention" title={importantUnreadLabel} aria-hidden="true">{importantUnreadCount}</b>
                           : <i class={`bot-status ${bot.status.state} ${bot.status.state === 'sleep' ? 'ri-moon-line' : bot.status.state === 'working' ? 'ri-loader-4-line spinning' : bot.status.state === 'disabled' ? 'ri-checkbox-blank-circle-line' : 'ri-circle-fill'}`} title={bot.status.label} aria-label={bot.status.label} />}
                       </button>
                       <button type="button" class="bot-menu" aria-label={`Actions for ${bot.name}`} aria-haspopup="menu" aria-expanded={menuOpen} onClick={(event) => toggleMenu('bot', bot.id, event.currentTarget, bot)}><i class="ri-more-2-line" /></button>
