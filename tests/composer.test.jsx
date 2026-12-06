@@ -1036,6 +1036,34 @@ describe('composer parity', () => {
     expect(view.calls.filter((call) => call.method === METHODS.send).at(-1).params.steer).toBe(true);
   });
 
+  test('interrupts a running bot on Enter, Ctrl+Enter and click regardless of delivery preference', async () => {
+    const state = createState({ run: { active: true } });
+    state.conversation = { ...state.conversation, isBot: true };
+    const view = mount(state, { messageDeliveryMode: 'queue' });
+    const textarea = view.root.querySelector('textarea');
+    expect(textarea.placeholder).toContain('interrupt');
+    expect(view.root.querySelector('[aria-label="Send and interrupt bot"]')).not.toBeNull();
+
+    act(() => textarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+    expect(view.root.querySelector('[aria-label="Stop"]')).not.toBeNull();
+
+    view.rerender(state, { messageDeliveryMode: 'steer' });
+    type(view.root, 'Interrupt with Ctrl+Enter');
+    await flush();
+    act(() => textarea.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })));
+    await flush();
+
+    view.rerender(state, { messageDeliveryMode: 'queue' });
+    type(view.root, 'Interrupt by clicking');
+    await flush();
+    act(() => view.root.querySelector('[aria-label="Send and interrupt bot"]').click());
+    await flush();
+    expect(view.calls.filter((call) => call.method === METHODS.send).map(({ params }) => [params.text, params.steer])).toEqual([
+      ['Persisted draft', true], ['Interrupt with Ctrl+Enter', true], ['Interrupt by clicking', true],
+    ]);
+  });
+
   test('sends all composer controls and starts a new Goal through its dedicated RPC method', async () => {
     const regular = mount(createState({
       composer: { permissionMode: 'approve_for_me', model: 'model:two', reasoningEffort: 'medium', workMode: null, ultraMode: true, draftText: '', attachments: [] },

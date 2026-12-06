@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- Sending a message to a running bot interrupts the run via Enter, Ctrl+Enter, or the Send button, matching Avi Desktop. Delivered bot messages appear in the timeline, and the sidebar distinguishes queued activations from bots outside activation hours.
 - Nested `:::` directive containers that reuse the parent's fence length no longer close the parent early, and an `avi-file-mention` without content renders as a file reference instead of literal text.
 - Relay connections retry automatically after every failure, including AIVAX authorization rejections, invalid tickets or handshakes, Remote rejections, and close codes `1002`, `1008`, `1009`, and `4003`; severe failures use a longer backoff instead of stopping. Direct connections still pause on authentication rejection.
 - Relay sends are queued and paced to 100 messages / 3 MiB per sliding second instead of closing the channel when the per-second budget is reached, which avoids relay `1008` traffic closes.

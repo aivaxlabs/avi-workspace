@@ -1,5 +1,12 @@
 const OPERATIONAL_TYPES = new Set(['reasoning', 'tool-call', 'tool-result', 'error']);
 
+function isDeliveredBotMessage(segment) {
+  return segment?.type === 'tool-call'
+    && segment.name === 'send_user_message'
+    && segment.status === 'completed'
+    && segment.resultText === 'Message delivered to the user.';
+}
+
 // Textual thinking blocks embedded in aggregate assistant content, as emitted by
 // the Desktop pipeline (<think>, <thinking-group|blocks|block>, <tool>,
 // <assistant-answer>). Parsed so reasoning collapses instead of rendering inline.
@@ -197,8 +204,30 @@ export function buildMessageTimeline(message) {
     operationalItems = [];
   };
 
-  for (const segment of segments) {
+  for (const [segmentIndex, segment] of segments.entries()) {
     if (!segment || typeof segment !== 'object') continue;
+
+    if (message.role === 'assistant' && isDeliveredBotMessage(segment)) {
+      let content;
+      try {
+        content = JSON.parse(segment.argumentsText)?.content;
+      } catch {
+        // Leave malformed calls in the technical timeline.
+      }
+      const items = Array.isArray(content) ? content.flatMap((item) => {
+        if (item?.type === 'text' && typeof item.text === 'string' && item.text.trim()) return [{ type: 'text', text: item.text }];
+        if (item?.type === 'file' && typeof item.file === 'string') {
+          const name = item.file.split(/[\\/]/).at(-1);
+          if (name?.trim()) return [{ type: 'file', name }];
+        }
+        return [];
+      }) : [];
+      if (items.length) {
+        flushOperational();
+        timeline.push({ type: 'bot-delivery', id: segment.id ?? segment.callId ?? `bot-delivery:${segmentIndex}`, items });
+        continue;
+      }
+    }
 
     if (segment.type === 'content') {
       flushOperational();
@@ -291,9 +320,11 @@ export function partitionMessageTimeline(timeline, streaming = false) {
   if (lastOperationsIndex < 0 || !timeline.slice(lastOperationsIndex + 1).some((item) => item.type === 'content' && item.text.trim())) {
     return { workedItems: [], finalItems: timeline };
   }
+  const firstBotDelivery = timeline.findIndex((item) => item.type === 'bot-delivery');
+  const splitIndex = firstBotDelivery < 0 ? lastOperationsIndex + 1 : Math.min(lastOperationsIndex + 1, firstBotDelivery);
   return {
-    workedItems: timeline.slice(0, lastOperationsIndex + 1),
-    finalItems: timeline.slice(lastOperationsIndex + 1),
+    workedItems: timeline.slice(0, splitIndex),
+    finalItems: timeline.slice(splitIndex),
   };
 }
 
@@ -340,6 +371,7 @@ export function groupAssistantTurns(messages) {
   for (const message of messages) {
     if (message?.role === 'assistant' || message?.fromAgent === true || parseStructuredAgentMessage(message)) {
       turn.push(message);
+      if (message.role === 'assistant' && Array.isArray(message.segments) && message.segments.some(isDeliveredBotMessage)) flushTurn();
       continue;
     }
     flushTurn();

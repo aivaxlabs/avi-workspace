@@ -2,6 +2,29 @@ import { describe, expect, test } from 'bun:test';
 import { buildMessageTimeline, formatWorkedDuration, groupAssistantTurns, operationGroupHasTools, operationGroupLabel, parseStructuredAgentMessage, partitionMessageTimeline, streamingStatusLabel } from '../src/lib/message-timeline.js';
 
 describe('assistant message timeline', () => {
+  test('shows delivered bot items in order without hiding them in worked turns', () => {
+    const delivered = { type: 'tool-call', name: 'send_user_message', status: 'completed', resultText: 'Message delivered to the user.', callId: 'delivery' };
+    const prompt = { type: 'tool-call', name: 'send_user_prompt', status: 'completed', argumentsText: '{"questions":[]}', resultText: 'User answers:' };
+    const reaction = { type: 'tool-call', name: 'send_user_reaction', status: 'completed', argumentsText: '{"emoji":"👍"}', resultText: 'Reaction delivered to the user.' };
+    const failed = { ...delivered, status: 'error' };
+    const malformed = { ...delivered, argumentsText: '{' };
+    const botMessage = { id: 'bot', role: 'assistant', segments: [
+      failed,
+      { ...delivered, argumentsText: JSON.stringify({ content: [{ type: 'text', text: 'Hello **Avi**' }, { type: 'file', file: 'C:\\private\\report.pdf' }, { type: 'text', text: 'Bye' }] }) },
+      malformed, prompt, reaction, { type: 'content', text: 'Technical summary' },
+    ] };
+    const timeline = buildMessageTimeline(botMessage);
+    const { workedItems, finalItems } = partitionMessageTimeline(timeline);
+    expect(workedItems.flatMap((item) => item.items)).toEqual([failed]);
+    expect(finalItems).toEqual([
+      { type: 'bot-delivery', id: 'delivery', items: [{ type: 'text', text: 'Hello **Avi**' }, { type: 'file', name: 'report.pdf' }, { type: 'text', text: 'Bye' }] },
+      { type: 'operations', items: [malformed, prompt, reaction] },
+      { type: 'content', text: 'Technical summary' },
+    ]);
+    const nextAssistant = { id: 'next', role: 'assistant', content: 'Next turn' };
+    expect(groupAssistantTurns([botMessage, nextAssistant]).map(({ message }) => message.id)).toEqual(['bot', 'next']);
+  });
+
   test('uses canonical content segments without duplicating aggregate message content', () => {
     const timeline = buildMessageTimeline({
       content: 'Reasoning accidentally concatenated with the final answer.',

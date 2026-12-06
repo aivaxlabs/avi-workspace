@@ -262,6 +262,10 @@ function OperationsGroup({ items, client, discovery, streaming = false, trailing
 function TimelineItems({ items, client, discovery, streaming = false }) {
   return <>{items.map((item, index) => item.type === 'content'
     ? <MarkdownBlock key={item.id ?? `content:${index}`} text={item.text} />
+    : item.type === 'bot-delivery'
+      ? <div key={item.id} role="group" aria-label="Message from bot">{item.items.map((entry, itemIndex) => entry.type === 'text'
+        ? <MarkdownBlock key={itemIndex} text={entry.text} />
+        : <div key={itemIndex} class="attachment-pill"><i class="ri-file-line" aria-hidden="true" /><span class="attachment-name" title={entry.name}>{entry.name}</span><small>Open in Avi Desktop</small></div>)}</div>
     : item.type === 'operations'
       ? <OperationsGroup key={item.id ?? `operations:${item.items.map((entry) => entry.id ?? entry.callId ?? entry.type).join(':')}`} items={item.items} client={client} discovery={discovery} streaming={streaming} trailing={index === items.length - 1} />
       : item.type === 'diff'
@@ -297,6 +301,11 @@ export function RichMessage({ message, workedMessages = [], workedStartedAt, cli
   const actionBusy = useRef(false);
   const user = message.role === 'user';
   const timeline = useMemo(() => buildMessageTimeline(message), [message]);
+  const responseText = useMemo(() => timeline.flatMap((item) => {
+    if (item.type === 'content') return [item.text];
+    if (item.type === 'bot-delivery') return item.items.filter((entry) => entry.type === 'text').map((entry) => entry.text);
+    return [];
+  }).join('\n\n'), [timeline]);
   const streaming = message.status === 'streaming';
   const { workedItems, finalItems } = useMemo(() => partitionMessageTimeline(timeline, streaming), [timeline, streaming]);
   const statusLabel = useMemo(() => streamingStatusLabel(message.segments), [message.segments]);
@@ -317,9 +326,9 @@ export function RichMessage({ message, workedMessages = [], workedStartedAt, cli
     </div>
     <AttachmentList attachments={message.attachments ?? []} messageId={message.id} client={client} discovery={discovery} assistant />
     {!streaming && message.role === 'assistant' && <div class="message-actions">
-      <button type="button" aria-label={copied ? 'Response copied' : 'Copy response'} title={copied ? 'Copied' : 'Copy response'} disabled={!timeline.some((item) => item.type === 'content' && item.text)} onClick={async () => {
+      <button type="button" aria-label={copied ? 'Response copied' : 'Copy response'} title={copied ? 'Copied' : 'Copy response'} disabled={!responseText} onClick={async () => {
         setActionError('');
-        try { await navigator.clipboard.writeText(timeline.filter((item) => item.type === 'content').map((item) => item.text).join('\n\n')); setCopied(true); }
+        try { await navigator.clipboard.writeText(responseText); setCopied(true); }
         catch { setCopied(false); setActionError('Could not copy the response. Check clipboard permissions.'); }
       }}><i class={copied ? 'ri-check-line' : 'ri-file-copy-line'} /></button>
       <button type="button" aria-label="Fork chat from this response" title={onFork ? 'Fork chat from this response' : 'Forking is not available on this Avi instance.'} disabled={!onFork || forking} onClick={async () => {

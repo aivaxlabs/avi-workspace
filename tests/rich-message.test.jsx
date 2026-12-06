@@ -96,6 +96,30 @@ describe('RichMessage', () => {
     expect(attachments.querySelector('.user-attachment-image.attachment-placeholder').getAttribute('aria-label')).toBe('Load preview for screen.png');
   });
 
+  test('renders delivered bot Markdown and file names without changing real attachment access', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const requests = [];
+    const client = { request(...args) { requests.push(args); } };
+    const message = {
+      id: 'bot-delivery', role: 'assistant', status: 'completed',
+      attachments: [{ id: 'stored-file', kind: 'file', name: 'stored.pdf' }],
+      segments: [{
+        type: 'tool-call', name: 'send_user_message', status: 'completed', resultText: 'Message delivered to the user.',
+        argumentsText: JSON.stringify({ content: [{ type: 'text', text: '**Read this**' }, { type: 'file', file: '/private/reports/result.pdf' }] }),
+      }],
+    };
+    act(() => render(h(RichMessage, { message, client, discovery: FULL_DISCOVERY() }), root));
+    const delivery = root.querySelector('[aria-label="Message from bot"]');
+    expect(delivery.querySelector('strong').textContent).toBe('Read this');
+    expect(delivery.textContent).toContain('result.pdf');
+    expect(delivery.innerHTML).not.toContain('/private/');
+    expect(delivery.querySelector('button, a')).toBeNull();
+    expect(root.querySelector('[aria-label="Copy response"]').disabled).toBe(false);
+    expect(root.querySelector('[aria-label="Load stored.pdf"]')).not.toBeNull();
+    expect(requests).toEqual([]);
+  });
+
   test('hydrates projected tool details without marking completed calls as pending', async () => {
     const root = document.createElement('div');
     document.body.append(root);

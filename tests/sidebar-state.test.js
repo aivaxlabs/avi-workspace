@@ -97,6 +97,9 @@ describe('sidebar state projections', () => {
     expect(deriveBotStatus({ running: true, enabled: false })).toEqual({ state: 'working', label: 'Working' });
     expect(deriveBotStatus({ enabled: false })).toEqual({ state: 'disabled', label: 'Disabled' });
     expect(deriveBotStatus({ scheduleState: 'sleep' })).toEqual({ state: 'sleep', label: 'Sleep' });
+    expect(deriveBotStatus({ scheduleState: 'queued', queued: true })).toEqual({ state: 'queued', label: 'Activation queued' });
+    expect(deriveBotStatus({ scheduleState: 'outside-window', queued: true })).toEqual({ state: 'outside-window', label: 'Outside activation hours' });
+    expect(deriveBotStatus({ scheduleState: 'queued', running: true })).toEqual({ state: 'working', label: 'Working' });
     expect(deriveBotStatus({})).toEqual({ state: 'active', label: 'Active' });
     expect(normalizeSearchResults([
       { conversationId: 'c1', title: 'Found', folderName: 'avi', content: 'Preview', extra: 'drop' },

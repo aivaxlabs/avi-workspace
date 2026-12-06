@@ -604,6 +604,14 @@
     font-size: .9rem;
   }
 
+  &.queued {
+    color: --warn-color;
+  }
+
+  &.outside-window {
+    color: --text-muted;
+  }
+
   &.working {
     color: --text-secondary;
     font-size: 1rem;

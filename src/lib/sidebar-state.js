@@ -106,14 +106,12 @@ export function deriveTagFilters(tags, activeTagIds = []) {
 }
 
 export function deriveBotStatus(bot) {
-  const state = bot?.running || bot?.scheduleState === 'working'
-    ? 'working'
-    : bot?.enabled === false || bot?.scheduleState === 'disabled'
-      ? 'disabled'
-      : bot?.scheduleState === 'sleep'
-        ? 'sleep'
-        : 'active';
-  return { state, label: state[0].toUpperCase() + state.slice(1) };
+  if (bot?.running || bot?.scheduleState === 'working') return { state: 'working', label: 'Working' };
+  if (bot?.enabled === false || bot?.scheduleState === 'disabled') return { state: 'disabled', label: 'Disabled' };
+  if (bot?.scheduleState === 'queued') return { state: 'queued', label: 'Activation queued' };
+  if (bot?.scheduleState === 'outside-window') return { state: 'outside-window', label: 'Outside activation hours' };
+  if (bot?.scheduleState === 'sleep') return { state: 'sleep', label: 'Sleep' };
+  return { state: 'active', label: 'Active' };
 }
 
 export function normalizeSearchResults(results) {

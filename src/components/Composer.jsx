@@ -24,6 +24,7 @@ function serializeDraft({ permissionMode, model, reasoningEffort, workMode, ultr
 
 export function Composer({ client, state, models, lastModel, discovery, draftCache, intelligenceLevels = [], messageDeliveryMode = 'queue', compact = false, mobile = false, onExpand, onSent, onStop, onSideChat, onOpenTasks, onOpenAgents, onQueueOrder, onError, composerRef }) {
   const conversation = state.conversation;
+  const runningBot = conversation.isBot === true && state.run.active;
   const snapshot = state.composer;
   const goal = conversation.goal;
   const goalStatus = { active: 'Working', paused: 'Paused', completed: 'Completed', blocked: 'Blocked', cancelled: 'Stopped' }[goal?.status];
@@ -457,7 +458,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
 
   async function submit(event) {
     event.preventDefault();
-    const activeSendMode = submitMode.current ?? messageDeliveryMode;
+    const activeSendMode = runningBot ? 'steer' : submitMode.current ?? messageDeliveryMode;
     submitMode.current = null;
     if ((!text.trim() && attachments.length === 0) || !model || busy || pasteInFlight.current) return;
     if (text.trim() === '/stop') {
@@ -503,6 +504,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
       setModel(level.modelId); setReasoningEffort(level.reasoningEffort);
     }} />
   </div>;
+  const hasDraft = Boolean(text.trim()) || attachments.length > 0;
   const queueSections = [
     { id: 'steer', label: 'Steer', description: 'Applied after the current assistant turn', icon: 'ri-corner-down-left-line', items: state.queue.steer },
     { id: 'queue', label: 'Queue', description: 'Sent after the assistant finishes', icon: 'ri-time-line', items: state.queue.queued },
@@ -633,7 +635,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
       {visibleOptions.length > 0 && <div id="composer-suggestions" class="command-picker" role="listbox" aria-label="Composer suggestions">{visibleOptions.map((option, index) => <button key={`${option.value}-${index}`} id={`composer-option-${index}`} type="button" role="option" aria-selected={index === activeOption} tabIndex={-1} onMouseEnter={() => setActiveOption(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}><strong>{option.label}</strong><small>{option.description ?? option.type}</small></button>)}</div>}
       {showOptionsStatus && <div class="command-picker"><div class="command-picker-status" role="status">{loadingOptions && <i class="ri-loader-4-line spinning" />}{loadingOptions ? 'Searching...' : 'No matches'}</div></div>}
       {attachments.length > 0 && <div class="composer-markers">{attachments.map((attachment) => <span key={attachment.id}><i class={attachment.markerType === 'skill' ? 'ri-sparkling-line' : attachment.markerType === 'workflow' ? 'ri-flow-chart' : attachment.mime?.startsWith('audio/') ? 'ri-mic-line' : attachment.mime?.startsWith('video/') ? 'ri-video-line' : 'ri-file-line'} />{attachment.kind === 'image_url' && attachment.dataUrl?.startsWith('data:image/') && <img src={attachment.dataUrl} alt={attachment.name} width="32" height="32" />}<span>{attachment.name}</span><button type="button" disabled={busy || pasting} aria-label={`Remove ${attachment.name}`}  onClick={() => setAttachments((current) => current.filter((item) => item.id !== attachment.id))}><i class="ri-close-line" /></button></span>)}</div>}
-      <textarea role="combobox" aria-label="Message Avi" aria-autocomplete="list" aria-haspopup="listbox" aria-controls={visibleOptions.length ? 'composer-suggestions' : undefined} aria-expanded={visibleOptions.length > 0} aria-activedescendant={visibleOptions.length ? `composer-option-${activeOption}` : undefined} placeholder={workMode === 'goal' ? 'Describe the Goal...' : workMode === 'plan' ? 'Describe your task to generate a plan...' : ultraMode ? 'Describe the objective for the Ultra team...' : 'Message Avi...  @ files  $ skills  / commands'} value={text} disabled={busy || pasting || Boolean(rewriting)} onPaste={async (event) => {
+      <textarea role="combobox" aria-label="Message Avi" aria-autocomplete="list" aria-haspopup="listbox" aria-controls={visibleOptions.length ? 'composer-suggestions' : undefined} aria-expanded={visibleOptions.length > 0} aria-activedescendant={visibleOptions.length ? `composer-option-${activeOption}` : undefined} placeholder={runningBot ? 'Message the bot to interrupt its run' : workMode === 'goal' ? 'Describe the Goal...' : workMode === 'plan' ? 'Describe your task to generate a plan...' : ultraMode ? 'Describe the objective for the Ultra team...' : 'Message Avi...  @ files  $ skills  / commands'} value={text} disabled={busy || pasting || Boolean(rewriting)} onPaste={async (event) => {
         const files = Array.from(event.clipboardData?.files ?? []);
         if (!files.length) return;
         event.preventDefault();
@@ -699,7 +701,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
               </div>}
             </div>}
           </div>
-          {state.run.active && !busy ? <button type="button" class="send" aria-label="Stop" disabled={!supportsMethod(discovery, METHODS.stop)} onClick={() => Promise.resolve(onStop()).catch(onError)}><i class="ri-stop-fill" /></button> : <button type="submit" class={`send${busy ? ' is-sending' : ''}`} aria-label="Send" title={supportsMethod(discovery, METHODS.send) ? undefined : 'Sending is not available on this Avi instance.'} disabled={busy || pasting || !supportsMethod(discovery, METHODS.send) || (!text.trim() && attachments.length === 0) || !model}><i class={busy ? 'ri-loader-4-line spinning' : 'ri-arrow-up-line'} /></button>}
+          {state.run.active && !busy && !(runningBot && hasDraft) ? <button type="button" class="send" aria-label="Stop" disabled={!supportsMethod(discovery, METHODS.stop)} onClick={() => Promise.resolve(onStop()).catch(onError)}><i class="ri-stop-fill" /></button> : <button type="submit" class={`send${busy ? ' is-sending' : ''}`} aria-label={runningBot ? 'Send and interrupt bot' : 'Send'} title={!supportsMethod(discovery, METHODS.send) ? 'Sending is not available on this Avi instance.' : runningBot ? 'Send and interrupt bot' : undefined} disabled={busy || pasting || !supportsMethod(discovery, METHODS.send) || !hasDraft || !model}><i class={busy ? 'ri-loader-4-line spinning' : 'ri-arrow-up-line'} /></button>}
         </div>
       </footer>
     </form>
