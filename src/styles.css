@@ -207,6 +207,76 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     }
 }
 /* components\visualizations.xcss */
+.markdown .chat-secret {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: .2rem .45rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--background-secondary);
+    color: var(--text-primary);
+    font-size: .85em;
+}
+
+.markdown .chat-secret.is-inline {
+    display: inline-flex;
+    padding-block: 0;
+}
+
+.markdown .chat-secret:not(.is-inline) > code:not([hidden]) {
+    flex-basis: 100%;
+}
+
+.markdown .chat-secret > code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.markdown .chat-secret > code[hidden] {
+    display: none;
+}
+
+.markdown .chat-secret > .chat-secret-label, .markdown .chat-secret > .chat-secret-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+}
+
+.markdown .chat-secret > .chat-secret-actions > .chat-secret-view {
+    display: inline-flex;
+    position: relative;
+}
+
+.markdown .chat-secret > .chat-secret-actions > .chat-secret-view > .chat-secret-menu {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    z-index: 2;
+    padding: .2rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--background-secondary);
+    white-space: nowrap;
+}
+
+.markdown .chat-secret > .chat-secret-actions button {
+    border: 0;
+    border-radius: 4px;
+    padding: .15rem .35rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+.markdown .chat-secret > .chat-secret-actions button:hover:not(:disabled) {
+    background: var(--item-active);
+}
+
 .markdown .visual-heading {
     display: flex;
     align-items: baseline;
@@ -4985,50 +5055,11 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 
 .connections-page > .connection-options {
     display: grid;
-    grid-template-columns: 1.65fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     border: 1px solid var(--border-color);
     border-radius: 14px;
     overflow: hidden;
     margin-bottom: 48px;
-}
-
-.connections-page > .connection-options > .aivax-connect {
-    padding: 34px 36px;
-    background: var(--background-inverse);
-    color: var(--text-inverse);
-}
-
-.connections-page > .connection-options > .aivax-connect > .connect-eyebrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-    font-weight: 650;
-    letter-spacing: 1.2px;
-    opacity: .8;
-}
-
-.connections-page > .connection-options > .aivax-connect > .connect-eyebrow > i {
-    font-size: 17px;
-}
-
-.connections-page > .connection-options > .aivax-connect > h2 {
-    margin: 23px 0 10px;
-    font-size: 25px;
-    font-weight: 550;
-    letter-spacing: -.6px;
-}
-
-.connections-page > .connection-options > .aivax-connect > p {
-    max-width: 47ch;
-    margin: 0 0 24px;
-    line-height: 1.7;
-    opacity: .8;
-}
-
-.connections-page > .connection-options > .aivax-connect > button {
-    background: #f9b635;
-    color: #17130b;
 }
 
 .connections-page > .connection-options > .direct-connect {
@@ -5325,25 +5356,6 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     background: transparent;
 }
 
-.connection-dialog .aivax-devices {
-    max-height: 40vh;
-    overflow: auto;
-    list-style: none;
-    padding: 0;
-}
-
-.connection-dialog .aivax-devices > li {
-    display: grid;
-    gap: 6px;
-    padding: 12px 0;
-    border-bottom: 1px solid var(--border-color);
-    overflow-wrap: anywhere;
-}
-
-.connection-dialog .aivax-devices > li > code, .connection-dialog .aivax-devices > li > small {
-    color: var(--text-secondary);
-}
-
 .connection-dialog > label {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -5443,7 +5455,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
         margin-bottom: 32px;
     }
 
-    .connections-page > .connection-options > .aivax-connect, .connections-page > .connection-options > .direct-connect {
+    .connections-page > .connection-options > .direct-connect {
         padding: 26px 22px;
     }
 

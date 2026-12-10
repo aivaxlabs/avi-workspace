@@ -1,4 +1,50 @@
 .markdown {
+  .chat-secret {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem .5rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: .2rem .45rem;
+    border: 1px solid --border-color;
+    border-radius: 6px;
+    background: --background-secondary;
+    color: --text-primary;
+    font-size: .85em;
+
+    &.is-inline { display: inline-flex; padding-block: 0; }
+    &:not(.is-inline) > code:not([hidden]) { flex-basis: 100%; }
+    > code { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+    > code[hidden] { display: none; }
+    > .chat-secret-label, > .chat-secret-actions { display: inline-flex; align-items: center; gap: .25rem; }
+    > .chat-secret-actions {
+      > .chat-secret-view {
+        display: inline-flex;
+        position: relative;
+        > .chat-secret-menu {
+          position: absolute;
+          inset-block-start: 100%;
+          inset-inline-end: 0;
+          z-index: 2;
+          padding: .2rem;
+          border: 1px solid --border-color;
+          border-radius: 6px;
+          background: --background-secondary;
+          white-space: nowrap;
+        }
+      }
+      button {
+        border: 0;
+        border-radius: 4px;
+        padding: .15rem .35rem;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        &:hover:not(:disabled) { background: --item-active; }
+      }
+    }
+  }
   .visual-heading {
     display: flex; align-items: baseline; gap: .6rem; font-size: --font-md; overflow-wrap: anywhere;
     &.callout-success { color: --success-color; }
