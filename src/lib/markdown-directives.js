@@ -343,7 +343,7 @@ function parseFileReference(attributes = {}) {
     ? (/^\d+$/.test(lineToText) && Number(lineToText) > 0 ? Number(lineToText) : null)
     : lineFrom;
   if (
-    (!path || !/^\.{1,2}\//.test(path) || /[\u0000-\u001f]/.test(path))
+    (!path || path.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(path) || /[\u0000-\u001f]/.test(path))
     || (lineFromText && lineFrom === null)
     || (lineToText && (lineFrom === null || lineTo === null))
     || (lineFrom !== null && lineTo < lineFrom)

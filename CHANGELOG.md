@@ -1,5 +1,11 @@
 # Changelog
 
+## [Canary]
+
+### Fixed
+
+- File references and excerpts now render relative paths without requiring a `./` prefix; absolute paths and schemes remain rejected.
+
 ## [Unreleased]
 
 ### Removed

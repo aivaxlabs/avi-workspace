@@ -94,6 +94,29 @@ test('repairs nested containers, renders tabs, inline callouts, mentions and emp
   expect(root.querySelector('.visual-panel')).toBeNull();
 });
 
+test('renders only relative file references and excerpts without opening host files', () => {
+  for (const path of ['src/App.jsx', './src/App.jsx', '../src/App.jsx', 'src\\App.jsx']) {
+    const normalized = path.replaceAll('\\', '/');
+    show(`:fileref{path="${path}" line-from="2"}`);
+    expect(root.querySelector('.visual-file-ref').textContent).toBe(`${normalized}:2`);
+    expect(root.querySelector('a')).toBeNull();
+
+    show(`:::avi-file-mention{path="${path}"}\nExcerpt\n:::`);
+    expect(root.querySelector('.visual-panel').textContent).toContain(normalized);
+    expect(root.querySelector('.visual-file-content').textContent).toBe('Excerpt');
+  }
+
+  for (const path of ['/etc/passwd', '\\server\\share', 'C:\\file', 'https://example.com/file', 'git+ssh:repo', 'src/\u0001file']) {
+    for (const text of [
+      `:fileref{path="${path}"}`,
+      `:::avi-file-mention{path="${path}"}\nExcerpt\n:::`,
+    ]) {
+      show(text);
+      expect(root.querySelector('.visual-file-ref, .visual-panel')).toBeNull();
+    }
+  }
+});
+
 test('renders all chart types with accessible values', () => {
   for (const type of ['bar', 'line', 'pie', 'progress']) {
     show(`::avi-chart{type="${type}" title="Counts" data='[{"label":"A","value":2,"max":4},{"label":"B","value":1,"max":4}]'}`);
