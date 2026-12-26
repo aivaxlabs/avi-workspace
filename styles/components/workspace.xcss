@@ -985,8 +985,9 @@
 }
 
 .prompt-form > footer > .danger {
-  background: --danger-color;
-  color: --background-primary;
+  background: --control-background;
+  color: --text-primary;
+  &:hover { color: --danger-color; }
 }
 
 .dialog-body {
@@ -1004,11 +1005,14 @@
 
     input,
     select {
-      min-height: 38px;
-      padding: 0 9px;
-      border: 1px solid --border-color;
-      border-radius: 7px;
-      background: --background-tertiary;
+      min-width: 0;
+      max-width: 100%;
+      min-height: --control-height;
+      padding: 0 --control-padding-x;
+      border: 1px solid --field-edge;
+      border-radius: --control-radius;
+      background: --control-background;
+      &:focus { background: --background-elevated; outline: 2px solid --control-focus-ring; }
     }
 
     &.check {
@@ -1031,6 +1035,7 @@
 }
 
 .sidebar-dialog > footer,
+.prompt-form > footer,
 .bot-form > footer {
   display: flex;
   justify-content: flex-end;
@@ -1039,14 +1044,11 @@
   border-top: 1px solid --border-color;
 
   button {
-    min-height: 34px;
-    padding: 0 12px;
-    border-radius: 6px;
-    background: --item-hover;
-  }
-
-  button.primary {
-    background: --primary-color;
+    min-height: --control-height;
+    padding: 0 --control-padding-x;
+    border-radius: --control-radius;
+    &:not(.primary) { background: --control-background; }
+    &:not(.primary):hover { background: --control-background-hover; }
   }
 }
 
@@ -1345,10 +1347,11 @@
       min-width: 0;
       flex: 1;
       width: 0;
-      padding: 6px;
-      border: 1px solid --border-color;
-      border-radius: 4px;
-      background: --background-secondary;
+      min-height: --control-height;
+      padding: 0 --control-padding-x;
+      border: 1px solid transparent;
+      border-radius: --control-radius;
+      background: --control-background;
     }
 
     > .instance-name {
@@ -1824,14 +1827,11 @@
     margin-top: 10px;
 
     button {
-      height: 30px;
-      padding: 0 10px;
-      border-radius: 5px;
-      background: --item-hover;
-    }
-
-    button.primary {
-      background: --primary-color;
+      min-height: --control-height;
+      padding: 0 --control-padding-x;
+      border-radius: --control-radius;
+      &:not(.primary) { background: --control-background; }
+      &:not(.primary):hover { background: --control-background-hover; }
     }
   }
 

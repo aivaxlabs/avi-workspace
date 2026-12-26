@@ -4,21 +4,29 @@ A browser workspace for connecting to your Avi desktop instances, managing conve
 
 **Hosted app:** [workspace.aivax.net](https://workspace.aivax.net) · **Source:** [aivaxlabs/avi-workspace](https://github.com/aivaxlabs/avi-workspace)
 
+[Quick start](#quick-start) · [Connections](#connections) · [Remote access](#remote-access) · [PWA](#installable-pwa) · [Security](#security-and-persistence) · [Features](#supported) · [Limits](#explicitly-unsupported-or-discovery-gated) · [Development](#development) · [Deployment](#deploy-to-cloudflare-workers)
+
+## Quick start
+
+You need a running Avi Desktop instance with remote access enabled and its API key. The website serves only the client, not Avi or an inference service.
+
+1. Allow the Workspace page origin (for example, `https://workspace.aivax.net`) on the Avi server. For access from a phone or another computer, set up a [secure tunnel](#remote-access).
+2. Open Workspace, choose **Add connection**, and give the instance a name such as **Studio PC**. Enter the base URL (for example, `https://avi.example.com`, without `/rpc`) and the API key. Save one connection per instance.
+3. Check the reported Avi profile and version, then choose **Open workspace** to select or create a conversation. You can open the workspace while the check is still running.
+
+## Connections
+
+While this screen is visible, Workspace checks each saved instance immediately and every 15 seconds, skipping checks already in progress. Each card shows connection status and, when available, the last RPC round trip and an expandable model list. **Check connection** starts a fresh check. An online status means discovery succeeded, not that every model or feature is available.
+
+**Needs attention** groups waiting threads from online instances above the connection cards. Each row identifies the instance and host. Choose **Reply** for a question or **Review** for an approval to open the thread with **Attention** selected. This also works for bot and child thread IDs outside the main list. An unknown title appears as **Pending thread**. These shortcuts depend on the server reporting pending IDs; opening one does not submit an answer or approve anything.
+
+Checks stop when the page is hidden or you enter a workspace. Return to Connections to check the other instances. If you edit a URL, re-enter the API key. Leave the key blank to keep it only when the URL is unchanged.
+
 ## Connection details
 
 Click the signal icon beside the instance selector to inspect connection state, the minimum, average and maximum completed-call round trip, upload/download ORPC traffic, byte counters, failed calls and reconnections. Values update every second without extra network requests. Round trip includes server processing and recovery, not just network latency; throughput is observed traffic, not a bandwidth test. TCP packet loss is not available to browser WebSocket clients and is marked unavailable. Counters are in memory for the current global and conversation clients, and the conversation counters reset when switching threads.
 
 When the app returns to the foreground (`visibilitychange`, `pageshow`, or `online`), each open channel is probed with a 5 s ORPC `#PING`; a socket that stopped answering while the device was suspended is dropped and reconnected immediately, with the backoff reset, so the first message after returning does not wait for a request deadline. A status strip under the thread header shows connecting, opening-conversation, disconnected/reconnecting and creating-chat states. Transient connection failures retry automatically, including initial connection failures and close code 1005. Protocol or limit rejections restart from a fresh ORPC peer after a longer backoff. A single connection warning appears after three failed connections or 15 seconds disconnected; repeated workspace/context refresh failures are summarized after three failures. **Retry** reopens the global and conversation channels in place, without clearing the selected thread, loaded history, composer controls, text or attachments. An authentication rejection pauses automatic retries but remains manually retryable after correcting access/settings. Technical details stay in the connection-details dialog. Recovery preserves state while the page remains open, not across reloads or browser crashes.
-
-## Quick start
-
-1. Open the hosted app in a modern browser.
-2. Choose **Add connection** and enter the Avi RPC URL and API key.
-3. Select an instance and open or create a conversation.
-
-You need a running Avi instance with remote access configured. This website hosts the browser client only; it does not host an Avi instance or an AI inference service. For direct connections from the HTTPS app, use a secure `wss:` endpoint and allow `https://workspace.aivax.net` in the Avi server's origin configuration.
-
-Remote access uses one of two direct paths: an HTTPS tunnel you run yourself and expose at the root of its origin, so the app reaches the Avi RPC endpoint through that origin, or a direct loopback, LAN or VPN reachable address. Both are entered as a normal connection URL, and `http:` and `https:` origins are both accepted. There is no managed relay service and no account-based device discovery.
 
 ## Overview
 
@@ -26,32 +34,35 @@ A static Preact client for operating an Avi instance through its browser-safe RP
 
 ## Status
 
-Functional vertical slice targeting **RPC API v1** only, over the ORPC Draft 2 transport. The client calls `rpc:discover`, displays the negotiated API version, and rejects unknown, missing, older, or newer versions. There is intentionally no legacy transport or authentication fallback. `bun test` provides automated unit and DOM coverage; behavior against a live Avi instance is not yet verified in real-world use.
+Workspace targets **RPC API v1** only, over ORPC Draft 2. The client calls `rpc:discover`, displays the negotiated API version, and rejects unknown, missing, older, or newer versions. There is intentionally no legacy transport or authentication fallback. See [Test and build](#test-and-build) for validation scope.
 
 ## Remote access
 
-Every connection is a direct WebSocket to an Avi RPC endpoint, configured with **Add connection**. To reach a Desktop instance from outside its machine, expose it through an HTTPS tunnel you run yourself at the root of its origin, or connect over loopback, LAN or VPN. Both cases only need an `http:` or `https:` origin plus the Avi API key; `https:` origins are upgraded to `wss:`. The API key travels in the authentication subprotocol, never in the URL, and no account, device discovery or hosted relay service is involved.
+Expose Avi at the root of an HTTPS origin you control. Your tunnel or reverse proxy must forward WebSocket upgrades and subprotocols for `/rpc` and `/rpc/conversations/streams/:id`. Workspace converts `https:` to `wss:`. Use HTTPS even on a LAN or VPN. There is no hosted relay, account login or device discovery.
+
+On the **same device**, the connection form also accepts HTTP for `localhost` and `127.0.0.1` (for example, `http://127.0.0.1:18992`). On a phone, loopback refers to the phone, not the computer running Avi. The production CSP is `connect-src 'self' ws://127.0.0.1:* ws://localhost:* wss:`. Browser security policies may still block local connections. If a check fails, verify TLS, the allowed origin, the proxy routes and the key rather than relaxing CSP.
 
 ORPC deliveries are bounded: incomplete transfers recover with at most one retry that keeps the same operation under a fresh request id, so the peer can deduplicate it. Cancellation is delivery-only — a timed-out operation may still execute — so a lost outcome (`OUTCOME_UNKNOWN`) or a non-retryable failure is followed by state recovery, never blind command replay. Reconnection refreshes discovery and authoritative conversation context while preserving older loaded messages and the composer. Payloads and outgoing buffers are bounded; this is not an unlimited transport.
-
-Contract and UI tests use mocked services; a live Desktop/Workspace session still requires validation.
 
 ## Architecture
 
 - `src/rpc/contracts.js` — final-contract method names, API compatibility, pagination, and wire-shape adapters. Protocol uncertainty is isolated here.
 - `src/rpc/client.js` — ORPC request correlation, acknowledged events, timeout handling, strict subprotocol negotiation, reconnect behavior, and errors. The bundled [ORPC Draft 2 specification](docs/orpc-spec.md) documents the wire format.
-- `src/storage/connections.js` — the only browser persistence boundary.
+- `src/useInstanceChecks.js` — per-instance probes and handoff to `src/App.jsx`, which imports the conversation workspace on demand.
+- `src/storage/connections.js` — IndexedDB records and sidebar snapshots. `src/service-worker.js` separately caches public app assets.
 - `src/state/` — pure memory-only UI and authoritative conversation reducers.
 - `src/components/` — Connections, sidebar, conversation lifecycle, rich messages, composer, interruptions, and auxiliary tabs.
 - `styles/**/*.xcss` — all authored styles. `src/styles.css` is generated only by Cascadium.
 
-One global `/rpc` socket remains active for discovery, conversation polling, creation, and connection status. Selecting a thread opens exactly one `/rpc/conversations/streams/:id` socket. That socket is closed on thread change, disconnect, or unmount. Discovery is scoped per socket: sidebar actions use the global method list, while composer, message details, attachments, and auxiliary actions use the conversation method list. On every `conversation:ready`, including reconnection, the client refreshes conversation discovery and retrieves authoritative `conversations:context`, a bounded recent message page, and the remote composer snapshot. Sequence gaps trigger another authoritative recovery instead of inferred replay.
+Inside a workspace, one global `/rpc` socket remains active for discovery, conversation polling, creation, and connection status. Selecting a thread opens exactly one `/rpc/conversations/streams/:id` socket. That socket is closed on thread change, disconnect, or unmount. Discovery is scoped per socket: sidebar actions use the global method list, while composer, message details, attachments, and auxiliary actions use the conversation method list. On every `conversation:ready`, including reconnection, the client refreshes conversation discovery and retrieves authoritative `conversations:context`, a bounded recent message page, and the remote composer snapshot. Sequence gaps trigger another authoritative recovery instead of inferred replay.
 
 The composer hydrates first from its per-conversation in-memory cache and then reconciles with the authoritative `composer` snapshot delivered by `conversations:context`; reconnect recovery for that same thread preserves the local draft and controls instead of reapplying an older snapshot. It never issues a separate `composer-state:get` fetch. Edits autosave through `composer-state:save` (draft text, context markers, permission mode, model, reasoning effort, Plan/Goal work mode, and Ultra flag) with serialized requests, visible save status, and a retry control when a save fails. Switching away cancels pending debounce timers and retains unsynced drafts in memory for the next visit; closing or reloading the browser tab loses that local cache. While a thread stays open, a non-overlapping periodic `conversations:context` projection refresh keeps run, queue, task, sub-agent, and context-usage counters live. It reconciles the authoritative recent message page by ID so missed stream updates converge, while preserving locally loaded older messages and leaving the composer snapshot untouched.
 
 ## Client state
 
-One Avi instance is active at a time. The sidebar instance selector and the Connections manager switch between saved instances without re-entering credentials, and per-instance workspace memory keeps the selected thread and per-conversation drafts in memory while the page stays open, so switching back restores the previous view. When `rpc:discover` returns the instance `profile`, the instance selector shows its name and icon color; each Avi profile runs as its own instance on its own port, so use one saved connection per profile. The conversation header stays on one compact row. Desktop sidebar and auxiliary-panel edges can be dragged or adjusted with Arrow keys (Shift for larger steps), Home, and End. Widths are bounded to preserve conversation space and retained only in per-instance memory; mobile panels are not resizable. The Connections check keeps its socket open and prefetches the sidebar, so **Open workspace** reuses both instead of reconnecting. Each instance also keeps a sidebar snapshot in IndexedDB: reopening shows it immediately while the connection is established, then replaces it with live data (see Security and persistence).
+One Avi instance is active at a time. The sidebar instance selector and the Connections manager switch between saved instances without re-entering credentials, and per-instance workspace memory keeps the selected thread and per-conversation drafts in memory while the page stays open, so switching back restores the previous view. When `rpc:discover` returns the instance `profile`, the instance selector shows its name and icon color; each Avi profile runs as its own instance on its own port, so use one saved connection per profile. The conversation header stays on one compact row. Desktop sidebar and auxiliary-panel edges can be dragged or adjusted with Arrow keys (Shift for larger steps), Home, and End. Widths are bounded to preserve conversation space and retained only in per-instance memory; mobile panels are not resizable.
+
+**Open workspace** reuses the selected check's online socket and sidebar prefetch when available. Without a reusable check, a valid [IndexedDB snapshot](#security-and-persistence) can display a **Saved sidebar** while Avi connects. Its titles and statuses may be stale. Live data replaces it after connection.
 
 Draft autosave is not offline storage: a page reload or crash before a successful save still loses recent edits.
 
@@ -63,7 +74,7 @@ Chat Markdown supports Avi block and inline callouts, findings, bar/line/pie/pro
 
 Use `:secret[example]` inline, `::secret[example]` on its own line, or a `:::secret` container closed with `:::` for a multiline value. **Copy** copies the value, **View** toggles it, and **View all** reveals the secrets in the current assistant message. This only hides the value on screen; the underlying message is unchanged.
 
-Mermaid and KaTeX load on demand from bundled assets. Mermaid uses strict mode and sanitized SVG images; links, HTML, external resources, and diagram configuration directives are rejected. Equations use KaTeX with trust disabled and native MathML output, preserving the production policy against inline styles. Failed visualizations retain their source. The PWA shell cache also includes these bundled assets for offline rendering; they increase its installation download size.
+Mermaid and KaTeX load on demand from bundled assets. Mermaid uses strict mode and sanitized SVG images; links, HTML, external resources, and diagram configuration directives are rejected. Equations use KaTeX with trust disabled and native MathML output, preserving the production policy against inline styles. Failed visualizations retain their source. Optional renderer modules are cached on first successful use, not at installation.
 
 ## Installable PWA
 
@@ -71,7 +82,11 @@ Serve the production `dist/` directory over HTTPS (localhost also works). Chromi
 
 The interface automatically follows the system light/dark preference through `prefers-color-scheme`, including browser chrome where supported, without a saved theme setting. The standalone app uses dedicated regular/maskable/Apple icons, dynamic viewport height and safe-area insets; its manifest launch colors and iOS translucent status-bar style remain dark. After its first successful online load, the public app shell can open offline. Connections remain in IndexedDB; conversations, drafts and attachment bytes are not cached. Closing the app can lose unsynced drafts.
 
-Each production build generates a new asset revision and service-worker cache name. Online navigation fetches fresh HTML without using the browser HTTP cache, falling back to the precached shell only when offline. The browser checks for service-worker updates on launch and when the PWA returns to the foreground. Once the new shell is cached, it activates immediately and removes older shell caches without deleting connections or conversations. The current screen is not force-reloaded; reopen the PWA to load the new JavaScript and CSS. Service workers are event-driven, not permanent background processes: they do not keep RPC WebSockets alive, send queued messages while closed, or guarantee timers. Background sync, push notifications and notification permissions are not implemented.
+The production service worker precaches the app screens, their static dependencies, styles, WOFF2 fonts, icons and manifest. Controlled navigations to the app root or `index.html` use the cached HTML first, even online. Installation fails if the HTML does not reference the expected entry assets. Only listed, same-origin optional modules returned as JavaScript with HTTP 200 are added on demand.
+
+Workspace checks for updates on launch, resume and reconnect. When Connections shows **Update ready**, finish your work, close **all** Workspace tabs and windows, then reopen. The new worker waits for the old clients to close before removing previous shell caches for this scope. It does not force a reload or clear IndexedDB.
+
+Service workers are event-driven, not permanent background processes: they do not keep RPC WebSockets alive, send queued messages while closed, or guarantee timers. Background sync, push notifications and notification permissions are not implemented.
 
 ## Security and persistence
 
@@ -82,7 +97,11 @@ The browser sends WebSocket subprotocols:
 
 The server-selected protocol must be exactly `avi-orpc-draft2`. API keys are never put in URLs.
 
-IndexedDB stores connection records (`id`, `label`, `serverUrl`, `apiKey`, `createdAt`, and `updatedAt`). Unsupported fields are rejected at the storage boundary. A per-connection sidebar snapshot (discovery result, conversation, folder, bot and tag lists, sidebar status, models, last model, intelligence levels, and message delivery mode) is saved at most every 30 seconds and ignored after 7 days or when the server URL changes; it includes remote thread titles and metadata, but never messages, composer drafts, or attachments. Deleting a connection removes its snapshot. Layout dimensions, theme, active connection/thread, messages, tasks, files, attachment bytes, queues, approvals, and all other UI/remote state stay in memory. The code does not use localStorage or sessionStorage. The production service worker uses CacheStorage only for the public, versioned application shell (HTML, JavaScript, CSS, fonts, icons and manifest), never for RPC traffic, API keys, conversations or attachments. Composer drafts are read/saved only with remote `composer-state:*` methods when advertised by discovery.
+IndexedDB stores connection records (`id`, `label`, `serverUrl`, `apiKey`, `createdAt`, and `updatedAt`). The API key is stored as text, so use a trusted browser profile. Unsupported connection fields are rejected.
+
+Sidebar snapshots contain selected discovery and profile fields, thread metadata (including titles, paths, model and work status), folders, bots and tags. They exclude messages, drafts, attachment bytes, the model catalog and the full sidebar status response. Saves are throttled to 30 seconds per session. Snapshots older than seven days are ignored. Changing the URL or key or deleting the connection removes its snapshot; late writes must match the saved credentials. The IndexedDB v4 upgrade discards old snapshots but keeps saved connections.
+
+Layout dimensions, theme, active connection/thread, messages, tasks, files, attachment bytes, queues, approvals, and all other UI/remote state stay in memory. The code does not use localStorage or sessionStorage. The production service worker uses CacheStorage only for the public, versioned application shell (HTML, JavaScript, CSS, fonts, icons and manifest), never for RPC traffic, API keys, conversations or attachments. Composer drafts are read/saved only with remote `composer-state:*` methods when advertised by discovery.
 
 Remote attachments are fetched only after the user chooses **Load preview** and only when `attachments:read` is advertised. Requests carry conversation-owned `messageId` + `attachmentId` and a bounded per-chunk `offset`/`limit` that follows the server cursor until `hasMore` ends the attachment, with an enforced maximum of 25 MiB per attachment and a Cancel control that stops further chunk requests; caller-supplied paths are never sent. Chunks become an in-memory Blob URL that is revoked when its renderer changes or unmounts. Bytes are never persisted. Remote-local file paths are explicitly labeled and are not opened by the browser.
 
@@ -125,23 +144,23 @@ There is no path-based, renamed-field, or old-version fallback.
 - Direct browser access to paths on the Avi host.
 - File-picker and clipboard uploads accept up to 10 MB (10,485,760 bytes) per file. Existing attachment data URLs travel through native ORPC multipart frames, each at most 64 KiB. The full JSON request, including base64 expansion, is bounded to 32 MiB with envelope headroom; split larger groups across messages.
 - Attachment or diff previews when the corresponding RPC method is absent.
-- Rubber Duck/sub-agent creation unless exposed by the final RPC discovery surface; existing child threads can be listed/opened.
+- Direct sub-agent and Rubber Duck creation. You can list and open existing child threads, and create side chats when supported.
 - Bot priority queues, Inbox questionnaires and scheduled tasks or recurring jobs (`task-scheduler:*`); the sidebar lists bots, their status and attention count, and creates or edits them without those panels. Question options supplied by Avi are rendered as received, so their limits follow the server contract.
-- Plugin inventory and API version information from `plugins:list`; this client does not install, enable, or remove plugins.
+- Desktop action bar, plugin panels and management, full Desktop settings and actions requiring the local runtime.
 - Any RPC API version other than v1.
 - Offline RPC operations. Only the sidebar snapshot is persisted, for display while connecting. The installed shell can launch offline after a successful initial load, but remote data and actions require a connection.
 
 ## Pending RPC capabilities
 
 - Uploads use the documented Attachment.dataUrl format through existing composer/save and send methods; ORPC handles chunking, integrity checks and bounded delivery recovery. No separate upload protocol or caller-supplied host path is used. An unconfirmed send retains its draft; an operation with an unknown outcome must be checked against conversation state before resubmitting.
-- Sub-agent and Rubber Duck creation wait for creation methods advertised by `rpc:discover`; listing and opening existing child threads already works.
+- RPC v1 lacks dedicated sub-agent and Rubber Duck creation methods. Workspace does not substitute a side chat for either operation.
 - Draft saves are last-write-wins: `composer-state:save` has no revision checking or compare-and-set, so two writers on the same conversation can overwrite each other (see the Avi RPC v1 `composer-state:save` contract). Atomic or revision-checked draft saves are a roadmap dependency and are not implemented.
 - New-thread drafts are not stored. The Workspace creates the conversation before composing, so `composer-draft:get` and `composer-draft:save`, which key a draft by the zero thread ID, have no surface here; drafts stay per conversation through `composer-state:*`.
-- Other saved instances are not monitored in background. Aggregated monitoring requires separately scoped session/subscription design.
+- Cross-instance checks run only on the visible [Connections](#connections) screen. There are no background subscriptions.
 
 ## Development
 
-Requires Bun and a browser with IndexedDB and WebSocket support.
+Use a Git checkout with a valid `HEAD` (Vite reads the commit suffix), Bun and a browser with IndexedDB and WebSocket support. Configure instances in the app, not in build-time environment variables.
 
 ```sh
 bun install
@@ -162,9 +181,9 @@ bun run build
 bun run preview
 ```
 
-`bun run build` first regenerates `src/styles.css` from `styles/**/*.xcss`, then emits relative static assets under `dist/`. Host `dist/` with any static HTTPS server. The Avi server must accept the page origin, support the browser authentication subprotocol, and expose a secure `wss:` endpoint when the page is served over HTTPS.
+`bun run build` first regenerates `src/styles.css` from `styles/**/*.xcss`, then emits relative static assets under `dist/`. Host `dist/` with any static HTTPS server. The Avi server must accept the page origin, support the browser authentication subprotocol, and expose a secure `wss:` endpoint for [remote access](#remote-access). The output is a static web app, not a native mobile binary.
 
-`bun test` is automated unit and DOM coverage; it does not verify real-world behavior against a live Avi server, which remains unverified.
+`bun test` covers units and DOM interactions with mocked services. The integrated build passed. Desktop and mobile-viewport browser checks used two real `RemoteMcpServer` instances with SQLite and deterministic handlers behind loopback TCP tunnels. They exercised switching, bots, thread commands, a sub-agent approval, dropped sockets, service worker updates and offline startup. This lab does not validate public tunnels, production deployment or physical devices.
 
 Avi's RPC endpoint binds to the local loopback host by default. Reaching it from another machine requires a `wss:`-capable tunnel or reverse proxy with TLS; exposing the endpoint and its security is the operator's responsibility. Deployments must keep the strict production CSP unchanged.
 
@@ -195,4 +214,4 @@ Cloudflare Workers Builds is connected to `aivaxlabs/avi-workspace`. Every push 
 
 The Git integration and build credential are managed in Cloudflare, not stored in this repository. Check the Worker's **Builds** page for deployment status and logs. Failed tests or builds prevent deployment. The manual commands above remain available for operator-driven deployments.
 
-The installed PWA caches the application shell, not remote conversations. When a new version is available, use its update prompt to reload.
+For installed clients, see [PWA updates](#installable-pwa).

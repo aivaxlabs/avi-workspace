@@ -24,10 +24,21 @@
     --border-color: #232323;
     --item-hover: #191919;
     --item-active: #232323;
-    --primary-color: #f9b635;
+    --primary-color: #3adbff;
+    --accent-text: var(--primary-color);
+    --field-edge: #777777;
     --text-on-primary: #111111;
-    --primary-color-opaque: #f9b63522;
-    --highlight-color: #665c00;
+    --primary-color-opaque: #3adbff22;
+    --highlight-color: #04657b;
+    --control-height: 30px;
+    --control-padding-x: 12px;
+    --control-radius: 9999px;
+    --control-gap: 6px;
+    --control-background: var(--background-tertiary);
+    --control-background-hover: var(--item-active);
+    --control-primary-background: var(--background-inverse);
+    --control-primary-text: var(--text-inverse);
+    --control-focus-ring: color-mix(in srgb, var(--primary-color) 65%, var(--text-primary));
     --success-color: #55b985;
     --warn-color: #d5a64a;
     --danger-color: #ef7373;
@@ -76,7 +87,7 @@ button {
 }
 
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid var(--control-focus-ring);
     outline-offset: 2px;
 }
 
@@ -110,9 +121,9 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .primary {
-    background: var(--primary-color);
-    color: var(--text-on-primary);
-    font-weight: 650;
+    background: var(--control-primary-background);
+    color: var(--control-primary-text);
+    font-weight: 500;
 }
 
 .error-banner, .inline-error {
@@ -127,29 +138,34 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     :root {
         color-scheme: light;
         --background-primary: #fafafa;
-        --background-secondary: #f3f3f3;
-        --background-tertiary: #ebebeb;
+        --background-secondary: #f5f5f5;
+        --background-tertiary: #eeeeee;
         --background-elevated: #ffffff;
-        --background-inverse: #202020;
+        --background-inverse: #171717;
         --background-code: #f0f1f3;
-        --text-primary: #202020;
-        --text-secondary: #505050;
-        --text-muted: #656565;
-        --text-inverse: #ffffff;
-        --border-color: #d4d4d4;
-        --item-hover: #e6e6e6;
-        --item-active: #dcdcdc;
-        --primary-color: #885600;
-        --text-on-primary: #ffffff;
-        --primary-color-opaque: #88560022;
-        --highlight-color: #f5d98c;
-        --success-color: #237447;
-        --warn-color: #805c12;
-        --danger-color: #b32e36;
+        --text-primary: #171717;
+        --text-secondary: #404040;
+        --text-muted: #686868;
+        --text-inverse: #f7f7f7;
+        --border-color: #e5e5e5;
+        --item-hover: #eeeeee;
+        --item-active: #e5e5e5;
+        --primary-color: #0097b9;
+        --accent-text: #00657c;
+        --text-on-primary: #111111;
+        --primary-color-opaque: #0097b922;
+        --highlight-color: #d2f4fc;
+        --success-color: #18794e;
+        --warn-color: #9a6700;
+        --danger-color: #c43c3c;
     }
 }
 
 @media (max-width: 860px) {
+    :root {
+        --control-height: 44px;
+    }
+
     #app {
         position: fixed;
         inset: 0;
@@ -168,6 +184,10 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 @media (pointer: coarse) {
+    :root {
+        --control-height: 44px;
+    }
+
     :root body input, :root body textarea, :root body select {
         font-size: max(16px, 1rem);
     }
@@ -694,7 +714,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .message .markdown a {
-    color: var(--primary-color);
+    color: var(--accent-text);
 }
 
 .message .markdown code {
@@ -1351,7 +1371,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .composer-strips > .goal-strip > i {
-    color: var(--primary-color);
+    color: var(--accent-text);
 }
 
 .composer-strips > .goal-strip.paused > i, .composer-strips > .goal-strip.blocked > i {
@@ -1486,7 +1506,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .queue-sheet.model-sheet .model-sheet-options > button > i {
-    color: var(--primary-color);
+    color: var(--accent-text);
 }
 
 .queue-sheet.model-sheet .model-sheet-effort {
@@ -1775,7 +1795,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .queue-strip.steer-queue-strip .queue-strip-title {
-    color: var(--primary-color);
+    color: var(--accent-text);
 }
 
 .queue-strip .queue-list {
@@ -3680,8 +3700,12 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .prompt-form > footer > .danger {
-    background: var(--danger-color);
-    color: var(--background-primary);
+    background: var(--control-background);
+    color: var(--text-primary);
+}
+
+.prompt-form > footer > .danger:hover {
+    color: var(--danger-color);
 }
 
 .dialog-body {
@@ -3700,11 +3724,18 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .dialog-body > label input, .dialog-body > label select {
-    min-height: 38px;
-    padding: 0 9px;
-    border: 1px solid var(--border-color);
-    border-radius: 7px;
-    background: var(--background-tertiary);
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border: 1px solid var(--field-edge);
+    border-radius: var(--control-radius);
+    background: var(--control-background);
+}
+
+.dialog-body > label input:focus, .dialog-body > label select:focus {
+    background: var(--background-elevated);
+    outline: 2px solid var(--control-focus-ring);
 }
 
 .dialog-body > label.check {
@@ -3723,7 +3754,7 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     gap: 7px;
 }
 
-.sidebar-dialog > footer, .bot-form > footer {
+.sidebar-dialog > footer, .prompt-form > footer, .bot-form > footer {
     display: flex;
     justify-content: flex-end;
     gap: 7px;
@@ -3731,15 +3762,18 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     border-top: 1px solid var(--border-color);
 }
 
-.sidebar-dialog > footer button, .bot-form > footer button {
-    min-height: 34px;
-    padding: 0 12px;
-    border-radius: 6px;
-    background: var(--item-hover);
+.sidebar-dialog > footer button, .prompt-form > footer button, .bot-form > footer button {
+    min-height: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border-radius: var(--control-radius);
 }
 
-.sidebar-dialog > footer button.primary, .bot-form > footer button.primary {
-    background: var(--primary-color);
+.sidebar-dialog > footer button:not(.primary), .prompt-form > footer button:not(.primary), .bot-form > footer button:not(.primary) {
+    background: var(--control-background);
+}
+
+.sidebar-dialog > footer button:not(.primary):hover, .prompt-form > footer button:not(.primary):hover, .bot-form > footer button:not(.primary):hover {
+    background: var(--control-background-hover);
 }
 
 .tag-row {
@@ -4029,10 +4063,11 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     min-width: 0;
     flex: 1;
     width: 0;
-    padding: 6px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    background: var(--background-secondary);
+    min-height: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border: 1px solid transparent;
+    border-radius: var(--control-radius);
+    background: var(--control-background);
 }
 
 .sidebar > nav > .instance-bar > .instance-name {
@@ -4504,14 +4539,17 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 }
 
 .attention-card > footer button {
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 5px;
-    background: var(--item-hover);
+    min-height: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border-radius: var(--control-radius);
 }
 
-.attention-card > footer button.primary {
-    background: var(--primary-color);
+.attention-card > footer button:not(.primary) {
+    background: var(--control-background);
+}
+
+.attention-card > footer button:not(.primary):hover {
+    background: var(--control-background-hover);
 }
 
 .attention-card.question > fieldset {
@@ -4950,357 +4988,302 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
 .connections-page {
     height: 100%;
     overflow: auto;
-    padding: calc(28px + env(safe-area-inset-top)) clamp(24px, 6vw, 96px) calc(48px + var(--safe-bottom));
-    background: var(--background-primary);
-}
-
-.connections-page > * {
-    max-width: 1080px;
-    margin-left: auto;
-    margin-right: auto;
+    padding: calc(18px + env(safe-area-inset-top)) clamp(16px, 5vw, 60px) calc(40px + var(--safe-bottom));
+    overflow-wrap: anywhere;
 }
 
 .connections-page button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
-    min-height: 44px;
-    padding: 0 16px;
-    border-radius: 7px;
+    gap: var(--control-gap);
+    min-height: var(--control-height);
+    min-width: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border-radius: var(--control-radius);
 }
 
 .connections-page button:not(.primary) {
-    background: var(--background-secondary);
+    background: var(--control-background);
 }
 
-.connections-page button:not(:disabled):hover {
-    filter: brightness(.92);
+.connections-page button[aria-label] {
+    background: transparent;
 }
 
-.connections-page > .connections-header {
+.connections-page button:not(.primary):hover {
+    background: var(--control-background-hover);
+}
+
+.connections-page button[aria-label^="Remove"]:hover {
+    color: var(--danger-color);
+}
+
+.connections-page button:active:not(:disabled) {
+    opacity: .75;
+}
+
+.connections-page button > i {
+    font-size: 18px;
+}
+
+.connections-page summary {
+    cursor: pointer;
+    line-height: 24px;
+    padding: 10px 0;
+}
+
+.connections-page summary:focus-visible {
+    outline: 2px solid var(--primary-color);
+}
+
+.connections-page h1, .connections-page h2 {
+    margin: 0;
+    font-weight: 500;
+    line-height: 1.25;
+}
+
+.connections-page h1 {
+    font-size: 1.4rem;
+}
+
+.connections-page h2 {
+    font-size: var(--font-xl);
+}
+
+.connections-page p:not(.error-banner) {
+    color: var(--text-secondary);
+    line-height: 1.55;
+}
+
+.connections-page > .connection-content {
+    max-width: 900px;
+    margin: auto;
+}
+
+.connections-page > .connection-content:has(.setup) {
+    max-width: 620px;
+}
+
+.connections-page > .connection-content > .connections-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    padding-bottom: 24px;
-    border-bottom: 1px solid var(--border-color);
 }
 
-.connections-page > .connections-header > .wordmark {
-    display: inline-flex;
+.connections-page > .connection-content > .connections-header > span {
+    display: flex;
+    gap: 10px;
     align-items: center;
-    gap: 9px;
-    font-size: 18px;
-    font-weight: 650;
-    letter-spacing: -.5px;
-}
-
-.connections-page > .connections-header > .wordmark > img {
-    width: 32px;
-    height: 32px;
-    padding: 3px;
-    border-radius: 7px;
-    background: #fafafa;
-    object-fit: contain;
-}
-
-.connections-page > .connections-header > .wordmark > span {
-    color: var(--text-secondary);
-    font-weight: 400;
-}
-
-.connections-page > .connections-header > a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    color: var(--text-secondary);
-    text-decoration: none;
-    border-radius: 4px;
-}
-
-.connections-page > .connections-header > a:hover {
-    color: var(--text-primary);
-}
-
-.connections-page > .connections-header > a:focus-visible {
-    outline: 2px solid var(--primary-color);
-    outline-offset: 4px;
-}
-
-.connections-page > .connections-header > a > .ri-github-fill {
-    font-size: 20px;
-}
-
-.connections-page > .connections-intro {
-    margin-top: 52px;
-    margin-bottom: 30px;
-}
-
-.connections-page > .connections-intro > h1 {
-    margin: 0 0 10px;
-    font-size: clamp(28px, 4vw, 42px);
-    line-height: 1.15;
-    letter-spacing: -1.4px;
+    font-size: 17px;
     font-weight: 600;
 }
 
-.connections-page > .connections-intro > p {
-    margin: 0;
+.connections-page > .connection-content > .connections-header img {
+    padding: 3px;
+    border-radius: 7px;
+    background: var(--background-inverse);
+}
+
+.connections-page > .connection-content > .connections-header > a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
     color: var(--text-secondary);
-    font-size: 16px;
+    font-size: 22px;
+    text-decoration: none;
+}
+
+.connections-page > .connection-content > .setup {
+    margin: clamp(38px, 10vh, 112px) 0 36px;
+}
+
+.connections-page > .connection-content > .setup > p {
+    margin: 8px 0 16px;
+    font-size: var(--font-md);
+}
+
+.connections-page > .connection-content > .connections-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 36px 0 22px;
+}
+
+.connections-page > .connection-content > .attention-inbox {
+    margin-bottom: 24px;
+}
+
+.connections-page > .connection-content > .attention-inbox > h2 {
+    font-size: var(--font-md);
+    margin-bottom: 8px;
+}
+
+.connections-page > .connection-content > .attention-inbox > div {
+    max-height: 38dvh;
+    overflow: auto;
+    padding: 4px;
+}
+
+.connections-page > .connection-content > .attention-inbox > div > button.pending-thread {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    padding: 6px 10px;
+    gap: 10px;
+    border-radius: 10px;
+    background: transparent;
+}
+
+.connections-page > .connection-content > .attention-inbox > div > button.pending-thread:hover {
+    background: var(--item-hover);
+}
+
+.connections-page > .connection-content > .attention-inbox > div > button.pending-thread > span {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    text-align: left;
+}
+
+.connections-page > .connection-content > .attention-inbox > div > button.pending-thread > span > strong {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.connections-page > .connection-content > .attention-inbox > div > button.pending-thread > span > small {
+    color: var(--text-muted);
+    font-size: var(--font-sm);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.connections-page > .connection-content > .connection-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(min(355px, 100%), 1fr));
+}
+
+.connections-page > .connection-content > .connection-grid:not(:empty) {
+    margin-bottom: 32px;
+}
+
+.connections-page > .connection-content > .connection-help {
+    border-top: 1px solid var(--border-color);
     line-height: 1.6;
 }
 
-.connections-page > .connection-options {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    overflow: hidden;
-    margin-bottom: 48px;
-}
-
-.connections-page > .connection-options > .direct-connect {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 34px 32px;
-    background: var(--background-secondary);
-}
-
-.connections-page > .connection-options > .direct-connect > i {
-    font-size: 26px;
-    color: var(--text-secondary);
-}
-
-.connections-page > .connection-options > .direct-connect > h2 {
-    margin: 20px 0 10px;
-    font-size: 20px;
-    font-weight: 550;
-    letter-spacing: -.4px;
-}
-
-.connections-page > .connection-options > .direct-connect > p {
-    margin: 0 0 24px;
-    max-width: 34ch;
-    color: var(--text-secondary);
-    line-height: 1.7;
-}
-
-.connections-page > .connection-options > .direct-connect > button {
-    margin-top: auto;
-    border: 1px solid var(--border-color);
-    background: var(--background-primary);
-}
-
-.connections-page > .connections-list-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
-    margin-bottom: 20px;
-}
-
-.connections-page > .connections-list-heading h2 {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0 0 6px;
-    font-size: 20px;
+.connections-page > .connection-content > .connection-help > summary {
     font-weight: 600;
+    padding: 14px 0;
 }
 
-.connections-page > .connections-list-heading h2 > span {
-    padding: 2px 8px;
-    border-radius: 5px;
-    background: var(--background-secondary);
+.connections-page > .connection-content > .connection-help > ol {
     color: var(--text-secondary);
-    font-size: 12px;
+    margin: 0 0 18px;
+    padding-left: 22px;
 }
 
-.connections-page > .connections-list-heading p {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 13px;
+.connections-page > .connection-content > .connection-help li {
+    padding: 3px 0 3px 4px;
 }
 
-.connections-page > .connections-list-heading > button {
-    flex-shrink: 0;
+.connections-page > .connection-content > .connection-help code {
+    color: var(--text-primary);
+    font-size: .93em;
+    user-select: all;
 }
 
-.connections-page > .connection-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 16px;
-}
-
-.connections-page > .connections-revision {
-    margin-top: 40px;
+.connections-page > .connection-content > footer {
+    margin-top: 24px;
+    font: 12px var(--font-code);
     color: var(--text-muted);
-    font-size: var(--font-xs);
-    text-align: center;
 }
 
-.connections-page > .modal-backdrop {
-    max-width: none;
+.update-ready {
+    display: none;
+}
+
+html[data-update-ready] .update-ready {
+    display: block;
 }
 
 .connection-card {
     min-width: 0;
-    min-height: 230px;
     display: flex;
     flex-direction: column;
-    padding: 22px;
-    background: var(--background-secondary);
+    padding: 20px;
+    border-radius: 14px;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
-}
-
-.connection-card > .connection-kind {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-    color: var(--text-muted);
-    font-size: 12px;
-}
-
-.connection-card > .connection-kind > i {
-    font-size: 19px;
+    background: var(--background-secondary);
 }
 
 .connection-card > header {
     display: flex;
-    align-items: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
     justify-content: space-between;
-    gap: 12px;
-}
-
-.connection-card > header > div {
-    min-width: 0;
 }
 
 .connection-card > header > .connection-status {
-    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-transform: capitalize;
+    font-size: 13px;
 }
 
-.connection-card > header h2 {
-    margin: 0 0 6px;
-    font-size: var(--font-md);
-    font-weight: 620;
-    overflow-wrap: anywhere;
+.connection-card > header > .connection-status.online {
+    color: var(--success-color);
 }
 
-.connection-card > header code {
-    display: block;
-    max-width: min(210px, 100%);
+.connection-card > header > .connection-status.offline {
+    color: var(--danger-color);
+}
+
+.connection-card > header > .connection-status > span {
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+}
+
+.connection-card > code {
     color: var(--text-secondary);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    margin-top: 6px;
+    font-size: 13px;
 }
 
 .connection-card > p {
-    flex: 1;
-    color: var(--text-secondary);
-    font-size: var(--font-xs);
-    line-height: 1.6;
+    margin: 14px 0 0;
+    font-size: 13px;
 }
 
-.connection-card > footer {
-    padding-top: 12px;
+.connection-card > details > ul {
+    max-height: 175px;
+    overflow: auto;
+    padding: 0 0 0 18px;
+    margin: 0 0 12px;
+    line-height: 1.8;
 }
 
 .connection-card > footer {
     display: flex;
-    gap: 6px;
-}
-
-.connection-card > footer button {
-    min-width: 34px;
-    height: 34px;
-    border-radius: 6px;
-    background: transparent;
-}
-
-.connection-card > footer button:hover {
-    background: var(--item-hover);
-}
-
-.connection-card > footer button.primary {
-    margin-right: auto;
-    padding: 0 12px;
-    background: var(--primary-color);
-}
-
-.connection-card > footer button.primary:hover {
-    background: var(--primary-color);
-}
-
-.connection-card > footer .danger-quiet {
-    color: var(--danger-color);
-}
-
-.connection-status {
-    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: var(--text-secondary);
-    font-size: 11px;
-    text-transform: capitalize;
+    flex-wrap: wrap;
+    margin-top: auto;
+    padding-top: 16px;
 }
 
-.connection-status > i {
-    width: 7px;
-    height: 7px;
-    border: 1px solid currentColor;
-    border-radius: 50%;
+.connection-card > footer > button.primary {
+    margin-right: auto;
 }
 
-.connection-status.online {
-    color: var(--success-color);
-}
-
-.connection-status.online > i {
-    background: currentColor;
-}
-
-.connection-status.offline {
-    color: var(--danger-color);
-}
-
-.connection-status.checking > i {
-    animation: pulse 1s ease infinite;
-}
-
-.empty-connections {
-    grid-column: 1 / -1;
-    min-height: 210px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    padding: 32px;
-    border: 1px dashed var(--border-color);
-    border-radius: 10px;
-    text-align: center;
-}
-
-.empty-connections > i {
-    color: var(--text-muted);
-    font-size: 28px;
-}
-
-.empty-connections h2 {
-    margin: 16px 0 6px;
-    font-size: var(--font-lg);
-}
-
-.empty-connections p {
-    max-width: 390px;
-    margin: 0;
+.connection-card > footer > button[aria-label] {
+    padding: 0;
     color: var(--text-secondary);
 }
 
@@ -5310,92 +5293,75 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
     inset: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     place-items: center;
     padding: 20px;
     background: rgb(0 0 0 / .58);
 }
 
 .connection-dialog {
-    min-width: 0;
-    width: min(480px, 100%);
+    width: min(456px, 100%);
     max-height: 100%;
     overflow: auto;
+    overscroll-behavior: contain;
     padding: 22px;
+    border-radius: 16px;
     border: 1px solid var(--border-color);
-    border-radius: 9px;
     background: var(--background-elevated);
-    box-shadow: 0 22px 70px rgb(0 0 0 / .35);
 }
 
 .connection-dialog > header {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 20px;
 }
 
-.connection-dialog > header > div {
-    min-width: 0;
-}
-
-.connection-dialog > header h2 {
-    margin: 0 0 4px;
-    font-size: var(--font-xl);
-}
-
-.connection-dialog > header p {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: var(--font-xs);
-}
-
-.connection-dialog > header button {
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    background: transparent;
+.connection-dialog > header > button {
+    padding: 0;
 }
 
 .connection-dialog > label {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
     gap: 7px;
     margin-top: 14px;
-    color: var(--text-secondary);
-    font-size: var(--font-xs);
 }
 
-.connection-dialog > label input {
+.connection-dialog > label > input {
     min-width: 0;
     width: 100%;
-    height: 38px;
-    padding: 0 11px;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: var(--background-primary);
+    height: var(--control-height);
+    padding: 0 var(--control-padding-x);
+    border: 1px solid var(--field-edge);
+    border-radius: var(--control-radius);
+    background: var(--control-background);
+}
+
+.connection-dialog > label > input:focus {
+    background: var(--background-elevated);
+    outline: 2px solid var(--control-focus-ring);
+}
+
+.connection-dialog > p {
+    font-size: 13px;
 }
 
 .connection-dialog > footer {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
-    margin-top: 24px;
+    margin-top: 20px;
 }
 
-.connection-dialog > footer button {
-    height: 36px;
-    padding: 0 14px;
-    border-radius: 6px;
-    background: var(--item-hover);
+@media (prefers-color-scheme: light) {
+    .connections-page > .connection-content > .connections-header img {
+        background: var(--background-primary);
+    }
 }
 
-.connection-dialog > footer button.primary {
-    background: var(--primary-color);
-}
-
-@keyframes pulse {
-    50% {
-        opacity: .25;
+@media (max-width: 380px) {
+    .connection-card > footer > button.primary {
+        padding: 0 7px;
+        font-size: 13px;
     }
 }
 
@@ -5404,107 +5370,33 @@ h1, h2, h3, h4, h5, h6, strong, b, th {
         top: var(--app-offset-top);
         bottom: auto;
         height: var(--app-height);
-        padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left));
-    }
-
-    .connection-dialog > header button {
-        flex-basis: 44px;
-        width: 44px;
-        height: 44px;
-    }
-
-    .connection-dialog > label input {
-        min-height: 44px;
-    }
-
-    .connection-dialog > footer {
-        flex-wrap: wrap;
-    }
-
-    .connection-dialog > footer button {
-        min-height: 44px;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     }
 }
 
-@media (max-width: 640px) {
-    .connections-page {
-        padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + var(--safe-bottom));
+@media (max-width: 520px) {
+    .connections-page > .connection-content > .setup > button {
+        width: 100%;
     }
 
-    .connections-page > .connections-header {
-        gap: 12px;
-        padding-bottom: 16px;
+    .connections-page > .connection-content > .connections-title {
+        margin: 20px 0 14px;
     }
 
-    .connections-page > .connections-header > .wordmark {
-        font-size: 16px;
-        gap: 6px;
-    }
-
-    .connections-page > .connections-intro {
-        margin-top: 32px;
-        margin-bottom: 24px;
-    }
-
-    .connections-page > .connections-intro > h1 {
-        letter-spacing: -.8px;
-    }
-
-    .connections-page > .connection-options {
-        grid-template-columns: minmax(0, 1fr);
-        margin-bottom: 32px;
-    }
-
-    .connections-page > .connection-options > .direct-connect {
-        padding: 26px 22px;
-    }
-
-    .connections-page > .connection-options > .direct-connect > i {
-        display: none;
-    }
-
-    .connections-page > .connection-options > .direct-connect > h2 {
-        margin-top: 0;
-    }
-
-    .connections-page > .connections-list-heading {
-        flex-wrap: wrap;
-    }
-
-    .connections-page > .connection-grid {
-        grid-template-columns: minmax(0, 1fr);
+    .connections-page > .connection-content > .connections-title > button {
+        padding: 0 10px;
     }
 
     .connection-card {
-        min-height: 180px;
-        padding: 16px;
+        padding: 14px;
     }
 
-    .connection-card > footer {
-        flex-wrap: wrap;
-    }
-
-    .connection-card > footer button {
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .empty-connections {
-        min-width: 0;
-        padding: 30px 18px;
-    }
-
-    .empty-connections p {
-        max-width: 100%;
+    .modal-backdrop {
+        align-items: end;
     }
 
     .connection-dialog {
-        padding: 16px;
-        border-radius: 14px;
-    }
-
-    .connection-dialog > header p {
-        font-size: 13px;
-        line-height: 1.5;
+        padding: 16px 18px calc(18px + var(--safe-bottom));
+        border-radius: 18px 18px 0 0;
     }
 }

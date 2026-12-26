@@ -37,8 +37,9 @@ function shellAssets(bundle) {
     if (name.endsWith('.css') || name.endsWith('.woff2')) shell.add(name);
   }
   const optional = chunks.map((chunk) => chunk.fileName).filter((name) => !shell.has(name));
-  const entry = chunks.find((chunk) => chunk.isEntry).fileName;
-  return { shell: [...shell], optional, entry };
+  const entry = chunks.find((chunk) => chunk.isEntry);
+  const entryFiles = [entry.fileName, ...entry.viteMetadata.importedCss];
+  return { shell: [...shell], optional, entryFiles };
 }
 
 export default defineConfig({
@@ -51,12 +52,12 @@ export default defineConfig({
       apply: 'build',
       enforce: 'post',
       generateBundle(_options, bundle) {
-        const { shell, optional, entry } = shellAssets(bundle);
+        const { shell, optional, entryFiles } = shellAssets(bundle);
         const template = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8');
         const source = template
           .replace('__PRECACHE_ASSETS__', JSON.stringify(shell))
           .replace('__OPTIONAL_CHUNKS__', JSON.stringify(optional))
-          .replace('__ENTRY_CHUNK__', JSON.stringify(entry))
+          .replace('__ENTRY_FILES__', JSON.stringify(entryFiles))
           .replace('__BUILD_ID__', JSON.stringify(buildId));
         this.emitFile({ type: 'asset', fileName: 'sw.js', source });
       },

@@ -4,7 +4,7 @@ import { METHODS, validateDiscovery } from './rpc/contracts.js';
 import { RpcClient } from './rpc/client.js';
 import { toWebSocketUrl } from './rpc/url.js';
 import { loadWorkspaceState } from './rpc/workspace.js';
-import { listConnections, loadWorkspaceSnapshot, saveWorkspaceSnapshot } from './storage/connections.js';
+import { listConnections, loadWorkspaceSnapshot, sameAccount, saveWorkspaceSnapshot } from './storage/connections.js';
 import { useInstanceChecks } from './useInstanceChecks.js';
 
 const INITIAL_LOAD = { timeoutMs: 30_000 };
@@ -59,7 +59,7 @@ async function initialData(client, connection, probe) {
     const snapshot = await loadWorkspaceSnapshot(connection)
       .then((cached) => cached && { ...cached, discovery: validateDiscovery(cached.discovery) })
       .catch(() => null);
-    if (snapshot) return { ...snapshot, cached: true };
+    if (snapshot) return { ...snapshot, models: [], intelligenceLevels: [], sidebarStatus: {}, cached: true };
   }
   while (!client.closed) {
     await client.connectUntilReady();
@@ -147,7 +147,7 @@ export function App() {
   async function enter(connection, attentionId = null) {
     if (active.current?.connection.id === connection.id) return cancel();
     cancel();
-    const probe = checks.take(connection.id);
+    const probe = checks.take(connection);
     checks.stop();
     const client = probe?.client ?? new RpcClient({
       url: toWebSocketUrl(connection.serverUrl),
@@ -159,18 +159,27 @@ export function App() {
     setOpeningId(connection.id);
     setError('');
     try {
-      const [data, connections, { WorkspacePage }] = await Promise.all([
+      const [data, { WorkspacePage }] = await Promise.all([
         initialData(client, connection, probe),
-        listConnections(),
         import('./components/WorkspacePage.jsx'),
       ]);
+      const connections = await listConnections();
       if (pending.current !== client) return;
-      if (!connections.some((item) => item.id === connection.id && item.apiKey === connection.apiKey && item.serverUrl === connection.serverUrl)) {
+      const saved = connections.find((item) => item.id === connection.id);
+      if (!sameAccount(saved, connection)) {
         throw new Error('The saved connection changed. Reopen Connections.');
       }
       const previous = active.current;
+      if (!sameAccount(memory.get(saved.id)?.owner, saved)) {
+        memory.set(saved.id, { owner: saved, selectedId: null, drafts: new Map() });
+      }
       const current = {
-        connection, client, connections, data, WorkspacePage, attentionId,
+        connection: saved,
+        client,
+        connections,
+        data,
+        WorkspacePage,
+        attentionId,
         created: new Map(),
         failures: 0,
         savedAt: 0,

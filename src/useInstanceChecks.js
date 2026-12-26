@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { METHODS, readProfile, supportsMethod, validateDiscovery } from './rpc/contracts.js';
 import { RpcClient } from './rpc/client.js';
 import { toWebSocketUrl } from './rpc/url.js';
+import { sameAccount } from './storage/connections.js';
 import { loadWorkspaceState, pendingThreads } from './rpc/workspace.js';
 
 const CHECK_INTERVAL = 15_000;
@@ -51,10 +52,12 @@ export function useInstanceChecks() {
         const { discovery } = probe;
         const profile = readProfile(discovery);
         probe.detail = `Avi ${discovery.appVersion}${profile ? ` · ${profile.name}` : ''} · RPC v${discovery.apiVersion}`;
-        probe.prefetch = loadWorkspaceState(client, discovery, true).catch(() => null);
         report(id, { status: 'online', detail: probe.detail, latency: client.metrics.latencyMs });
+      }
+      if (!probe.data) {
+        probe.prefetch = loadWorkspaceState(client, probe.discovery, true).catch(() => null);
         probe.data = await probe.prefetch;
-      } else if (probe.data && supportsMethod(probe.discovery, METHODS.sidebarStatus)) {
+      } else if (supportsMethod(probe.discovery, METHODS.sidebarStatus)) {
         probe.data.sidebarStatus = await client.request(METHODS.sidebarStatus);
       } else {
         validateDiscovery(await client.request(METHODS.discover));
@@ -77,14 +80,16 @@ export function useInstanceChecks() {
     }
   }
 
-  function take(id) {
+  function take(connection) {
+    const { id } = connection;
     const probe = probes.get(id);
+    if (!sameAccount(probe?.connection, connection)) return null;
     if (!probe?.prefetch || probe.client.closed || probe.client.status.status !== 'online') return null;
     probes.delete(id);
     return probe;
   }
 
-  return { statuses, check, forget, report, take, stop };
+  return { statuses, check, take, stop };
 }
 
 export function useCheckSchedule(connections, openingId, onCheck, onStop) {

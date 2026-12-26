@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { act } from 'preact/test-utils';
 import { h, render } from 'preact';
 import { ConnectionsPage } from '../src/components/ConnectionsPage.jsx';
-import { listConnections } from '../src/storage/connections.js';
+import { listConnections, saveConnection } from '../src/storage/connections.js';
 import { waitForCondition } from './dom-test-helpers.js';
 
 const window = new Window({ url: 'http://localhost/' });
@@ -107,4 +107,34 @@ describe('ConnectionsPage', () => {
     expect(stored[0].id).toBe(reprobed.id);
     expect(stored[0].apiKey).toBe('old-key');
   });
+});
+
+test('routes pending threads with identical IDs and titles to their own instance', async () => {
+  const statuses = {};
+  const visits = [];
+  for (const [index, label] of ['Alpha', 'Beta', 'Gamma', 'Zulu'].entries()) {
+    const saved = await saveConnection({ label, serverUrl: `http://localhost:${19000 + index}`, apiKey: 'fixture' });
+    statuses[saved.id] = {
+      status: 'online',
+      models: [{ id: 'example' }],
+      pending: [{ id: 'child', action: 'Review', title: 'Release' }],
+    };
+  }
+  const props = {
+    statuses,
+    onCheck() {},
+    onEnter: (connection, id) => visits.push(`${connection.label}:${id}`),
+  };
+  await act(async () => { render(h(ConnectionsPage, props), root); await flush(); });
+  await waitForCondition('four pending items', () => root.querySelectorAll('.pending-thread').length === 4);
+  const buttons = [...root.querySelectorAll('.pending-thread')];
+  const controls = [...root.querySelectorAll('a[href], button:not(:disabled), summary')];
+  const firstOpen = root.querySelector('.connection-card footer button');
+  expect(controls.indexOf(buttons.at(-1))).toBeLessThan(controls.indexOf(firstOpen));
+  for (const button of buttons) {
+    button.focus();
+    expect(document.activeElement === button).toBe(true);
+    button.click();
+  }
+  expect(visits).toEqual(['Alpha:child', 'Beta:child', 'Gamma:child', 'Zulu:child']);
 });

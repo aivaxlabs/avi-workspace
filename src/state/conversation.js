@@ -103,6 +103,7 @@ export function applyConversationEvent(state, notification) {
       return { ...next, approvals: state.approvals.filter((item) => item.approvalId !== event.approvalId) };
     case 'question-request':
       return { ...next, questions: [...state.questions.filter((item) => item.questionId !== event.questionId), event] };
+    case 'question-answered':
     case 'question-cancelled':
       return { ...next, questions: state.questions.filter((item) => item.questionId !== event.questionId) };
     case 'subagent-created':

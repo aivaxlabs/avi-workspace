@@ -92,12 +92,12 @@ function AuxiliaryPanel({ tab, state, client, discovery, modal, panelRef, onOpen
   </div></aside>;
 }
 
-export function WorkspacePage({ connection, globalClient, discovery, models, lastModel, intelligenceLevels, messageDeliveryMode, conversations, folders, bots, tags, sidebarStatus, schedulerSnooze, onRefresh, onReconnect, onExit, connections = [], onSwitchConnection, connectionStatus, refreshError, switchingConnectionId, workspaceMemory }) {
+export function WorkspacePage({ connection, globalClient, discovery, models, lastModel, intelligenceLevels, messageDeliveryMode, conversations, folders, bots, tags, sidebarStatus, schedulerSnooze, onRefresh, onReconnect, onExit, connections = [], onSwitchConnection, connectionStatus, refreshError, switchingConnectionId, workspaceMemory, attentionId, cached, switchError, onCancelSwitch }) {
   const localMemory = useRef(new Map());
   const memory = workspaceMemory ?? localMemory.current;
   if (!memory.has(connection.id)) memory.set(connection.id, { selectedId: null, drafts: new Map() });
   const savedWorkspace = memory.get(connection.id);
-  const [selectedId, setSelectedId] = useState(savedWorkspace.selectedId ?? conversations[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState(attentionId ?? savedWorkspace.selectedId ?? conversations[0]?.id ?? null);
   savedWorkspace.selectedId = selectedId;
   const selectedIdRef = useRef(selectedId);
   selectedIdRef.current = selectedId;
@@ -114,8 +114,8 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [mobile, setMobile] = useState(() => window.matchMedia?.('(max-width: 860px)').matches ?? false);
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panelTab, setPanelTab] = useState('tasks');
+  const [panelOpen, setPanelOpen] = useState(Boolean(attentionId));
+  const [panelTab, setPanelTab] = useState(attentionId ? 'permissions' : 'tasks');
   const [collapsed, setCollapsed] = useState(false);
   const [widths, setWidths] = useState(savedWorkspace.widths ?? { sidebar: 222, panel: 420 });
   const [viewportWidth, setViewportWidth] = useState(window.innerWidth);
@@ -389,7 +389,9 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
     if (!supportsMethod(conversationDiscovery, METHODS.createSideChat)) return;
     try {
       const result = await client.request(METHODS.createSideChat);
-      if (!client.closed && selectedIdRef.current === selectedId && result?.conversation?.id) selectConversation(result.conversation.id);
+      if (client.closed || selectedIdRef.current !== selectedId) return;
+      if (!result?.conversation?.id) throw new Error('Open a main thread to start a side chat.');
+      selectConversation(result.conversation.id);
     } catch (value) { setError(value.message); }
   }
   async function createConversation(folder) {
@@ -446,7 +448,7 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
     onActivateBot: supportsMethod(discovery, METHODS.activateBot) ? (bot) => runSidebarAction(METHODS.activateBot, { payload: bot.id }) : undefined,
     onArchive: supportsMethod(discovery, METHODS.archiveConversation) ? (items) => runSidebarAction(METHODS.archiveConversation, { payload: items.map((item) => item.id) }) : undefined,
     onCreate: supportsMethod(discovery, METHODS.createConversation) ? createConversation : undefined,
-    onCreateBot: supportsMethod(discovery, METHODS.createBot) ? (input) => runSidebarAction(METHODS.createBot, input) : undefined,
+    onCreateBot: !cached && supportsMethod(discovery, METHODS.createBot) ? (input) => runSidebarAction(METHODS.createBot, input) : undefined,
     onDelete: supportsMethod(discovery, METHODS.deleteConversation) ? (item) => runSidebarAction(METHODS.deleteConversation, { payload: item.id }) : undefined,
     onDeleteBot: supportsMethod(discovery, METHODS.deleteBot) ? (bot) => runSidebarAction(METHODS.deleteBot, { payload: bot.id }) : undefined,
     onExit,
@@ -459,7 +461,7 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
     onSetConversationTags: supportsMethod(discovery, METHODS.setConversationTags) ? (item, nextTags) => runSidebarAction(METHODS.setConversationTags, { conversationId: item.id, tags: nextTags }) : undefined,
     onSnoozeBot: supportsMethod(discovery, METHODS.snoozeBot) ? (bot, options) => runSidebarAction(METHODS.snoozeBot, { botId: bot.id, options }) : undefined,
     onSnoozeBots: supportsMethod(discovery, METHODS.snoozeBots) ? (options) => runSidebarAction(METHODS.snoozeBots, options) : undefined,
-    onUpdateBot: supportsMethod(discovery, METHODS.updateBot) ? (bot, changes) => runSidebarAction(METHODS.updateBot, { id: bot.id, changes }) : undefined,
+    onUpdateBot: !cached && supportsMethod(discovery, METHODS.updateBot) ? (bot, changes) => runSidebarAction(METHODS.updateBot, { id: bot.id, changes }) : undefined,
   };
   const attentionCount = state.approvals.length + state.questions.length;
   const channelState = connectionStatus?.status !== 'online' ? connectionStatus?.status ?? 'offline' : !selectedId ? 'online' : conversationStatus === 'online' && loadingConversation ? 'checking' : conversationStatus;
@@ -511,7 +513,13 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
         <div class="workspace-heading"><strong title={conversationTitle}>{conversationTitle}</strong><small title={conversationFolder}>{conversationFolder}</small></div>
         <button ref={panelButtonRef} aria-label={panelOpen ? 'Close auxiliary panel' : 'Open auxiliary panel'} aria-haspopup={mobile ? 'dialog' : undefined} aria-expanded={panelOpen} onClick={() => { setPanelOpen(!panelOpen); if (attentionCount) setPanelTab('permissions'); }}><i class="ri-layout-right-line" />{attentionCount > 0 && <b>{attentionCount}</b>}</button>
       </header>
-      {channelState !== 'online' && !(refreshError || connectionStatus?.problem || conversationConnectionProblem) && <div class={`workspace-connection-strip is-${channelState}`} role="status" aria-live="polite"><i class={channelState === 'offline' ? 'ri-signal-wifi-off-line' : 'ri-loader-4-line spinning'} aria-hidden="true" /><span>{channelState === 'offline' ? 'Disconnected · reconnecting automatically' : connectionStatus?.status !== 'online' ? 'Connecting to Avi...' : 'Opening conversation...'}</span></div>}
+      {switchingConnectionId && <div class="workspace-connection-alert" role="status">
+        <span>Switching to {connections.find((item) => item.id === switchingConnectionId)?.label}…</span>
+        <button onClick={onCancelSwitch}>Cancel</button>
+      </div>}
+      {switchError && <div class="workspace-connection-alert" role="alert"><span>{switchError}</span><button onClick={onExit}>Connections</button></div>}
+      {cached && <div class="workspace-connection-strip" role="status">Saved sidebar · Waiting for {connection.label}</div>}
+      {!cached && channelState !== 'online' && !(refreshError || connectionStatus?.problem || conversationConnectionProblem) && <div class={`workspace-connection-strip is-${channelState}`} role="status" aria-live="polite"><i class={channelState === 'offline' ? 'ri-signal-wifi-off-line' : 'ri-loader-4-line spinning'} aria-hidden="true" /><span>{channelState === 'offline' ? 'Disconnected · reconnecting automatically' : connectionStatus?.status !== 'online' ? 'Connecting to Avi...' : 'Opening conversation...'}</span></div>}
       {creating && <div class="workspace-connection-strip is-checking" role="status" aria-live="polite"><i class="ri-loader-4-line spinning" aria-hidden="true" /><span>Creating chat...</span></div>}
       {(refreshError || connectionStatus?.problem || conversationConnectionProblem) && <div class="workspace-connection-alert" role="status"><span>We are having connection problems. Your work is still here. {globalClient?.closed || client?.closed ? 'Retry the connection; check your sign-in or server settings if it keeps failing.' : 'Reconnecting automatically...'}</span><button disabled={retrying} onClick={async () => {
         setRetrying(true);
@@ -540,7 +548,7 @@ export function WorkspacePage({ connection, globalClient, discovery, models, las
         if (!result?.conversation?.id) throw new Error('Avi could not fork this conversation.');
       } : undefined} />)}</div></MentionContext.Provider> : loadingConversation && selectedId ? <div class="conversation-skeleton" aria-hidden="true"><span /><span /><span /></div> : <div class="empty-chat"><span class="avi-mark large"><img src="avi.png" alt="" width="34" height="34" /></span><h1>{conversationTitle}</h1><p>Remote state stays authoritative on {connection.label}.</p></div>}</div>
       {awayFromBottom && <button type="button" class="scroll-to-bottom" aria-label="Scroll to latest message" title="Scroll to latest message" onClick={() => scrollToBottom('smooth')}><i class="ri-arrow-down-line" /></button>}
-      {client && state.conversation && <Composer key={state.conversation.id} client={client} state={state} discovery={conversationDiscovery} draftCache={savedWorkspace.drafts} models={models} lastModel={lastModel} intelligenceLevels={intelligenceLevels} messageDeliveryMode={messageDeliveryMode} compact={mobile && mobileComposerCompact} onExpand={() => {
+      {!cached && client && state.conversation && <Composer key={state.conversation.id} client={client} state={state} discovery={conversationDiscovery} draftCache={savedWorkspace.drafts} models={models} lastModel={lastModel} intelligenceLevels={intelligenceLevels} messageDeliveryMode={messageDeliveryMode} compact={mobile && mobileComposerCompact} onExpand={() => {
         setMobileComposerCompact(false);
         requestAnimationFrame(() => composerWrapRef.current?.querySelector('textarea')?.focus());
       }} mobile={mobile} onSent={() => onRefresh().catch(() => {})} onStop={() => client.request(METHODS.stop)} onSideChat={createSideChat} onOpenTasks={() => { setPanelTab('tasks'); setPanelOpen(true); }} onOpenAgents={() => { setPanelTab('agents'); setPanelOpen(true); }} onQueueOrder={applyQueueResult} onError={(value) => setError(value.message)} composerRef={composerWrapRef} />}

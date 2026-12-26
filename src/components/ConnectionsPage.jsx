@@ -69,7 +69,7 @@ function ConnectionForm({ original, onClose, onSaved }) {
 
 function Instance({ connection, health, openingId, onEnter, onCancelOpen, onCheck, onEdit, onRemove }) {
   const { id, label, serverUrl } = connection;
-  const { status = 'checking', detail, latency, pending, models } = health ?? {};
+  const { status = 'checking', detail, latency, models } = health ?? {};
   const opening = openingId === id;
   const busy = openingId !== null;
   return <article class="connection-card">
@@ -87,10 +87,6 @@ function Instance({ connection, health, openingId, onEnter, onCancelOpen, onChec
       <summary>{models.length} {models.length === 1 ? 'model' : 'models'}</summary>
       <ul>{models.map((model) => <li key={model.id}>{model.name || model.id}</li>)}</ul>
     </details>}
-    {pending?.map((item) => <button key={item.id} class="pending-thread" disabled={busy} onClick={() => onEnter(connection, item.id)}>
-      <i class={item.action === 'Review' ? 'ri-shield-keyhole-line' : 'ri-question-answer-line'} />
-      {item.action}<span>{item.title}</span><i class="ri-arrow-right-s-line" />
-    </button>)}
     <footer>
       <button class="primary" disabled={busy} onClick={() => onEnter(connection)}>{opening ? 'Opening...' : 'Open workspace'}</button>
       {opening ? <button onClick={onCancelOpen}>Cancel</button> : <>
@@ -134,6 +130,11 @@ export function ConnectionsPage({ statuses, onEnter, onCheck, onStop, onForget, 
   }
 
   const empty = connections.length === 0;
+  const pending = connections.flatMap((connection) => {
+    const health = statuses[connection.id];
+    if (health?.status !== 'online') return [];
+    return (health.pending ?? []).map((item) => ({ connection, item }));
+  });
   return <main class="connections-page">
     <div class="connection-content" inert={form ? '' : undefined}>
       <header class="connections-header">
@@ -147,6 +148,21 @@ export function ConnectionsPage({ statuses, onEnter, onCheck, onStop, onForget, 
         <button class="primary" disabled={openingId !== null} onClick={() => openForm({})}><i class="ri-add-line" />Add connection</button>
       </section>
       {(error || openError) && <p role="alert" class="error-banner">{error || openError}</p>}
+      {pending.length > 0 && <section class="attention-inbox" aria-labelledby="inbox-title">
+        <h2 id="inbox-title" aria-live="polite">Needs attention ({pending.length})</h2>
+        <div>
+          {pending.map(({ connection, item }) => <button
+            key={`${connection.id}:${item.id}`}
+            class="pending-thread"
+            disabled={openingId !== null}
+            onClick={() => onEnter(connection, item.id)}
+          >
+            <i aria-hidden="true" class={item.action === 'Review' ? 'ri-shield-keyhole-line' : 'ri-question-answer-line'} />
+            <span><strong>{item.title}</strong><small>{connection.label} · {new URL(connection.serverUrl).host}</small></span>
+            {item.action}<i aria-hidden="true" class="ri-arrow-right-s-line" />
+          </button>)}
+        </div>
+      </section>}
       <section class="connection-grid" aria-label="Configured Avi instances">
         {connections.map((connection) => <Instance key={connection.id}
           connection={connection}

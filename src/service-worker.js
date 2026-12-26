@@ -1,5 +1,6 @@
 const ASSETS = __PRECACHE_ASSETS__;
 const OPTIONAL_CHUNKS = __OPTIONAL_CHUNKS__;
+const ENTRY_FILES = __ENTRY_FILES__;
 const SCOPE = new URL(self.registration.scope);
 const CACHE_PREFIX = `avi-shell:${SCOPE.pathname}:`;
 const CACHE_NAME = CACHE_PREFIX + __BUILD_ID__;
@@ -17,7 +18,7 @@ async function installShell() {
     // 2026-12-26: A deployment can change between fetching sw.js and HTML. Never activate a mixed shell.
     const document = await cache.match(SCOPE.href);
     const html = await document.text();
-    if (!html.includes(__ENTRY_CHUNK__)) throw new Error('Shell version mismatch');
+    if (!ENTRY_FILES.every((path) => html.includes(path))) throw new Error('Shell version mismatch');
   } catch (error) {
     await caches.delete(CACHE_NAME);
     throw error;

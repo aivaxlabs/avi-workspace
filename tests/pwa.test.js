@@ -6,10 +6,10 @@ const scope = 'https://example.test/workspace/';
 const template = readFileSync(new URL('../src/service-worker.js', import.meta.url), 'utf8')
   .replace('__PRECACHE_ASSETS__', '["index.html","assets/app.js","assets/icons.woff2"]')
   .replace('__OPTIONAL_CHUNKS__', '["assets/render.js"]')
-  .replace('__ENTRY_CHUNK__', '"assets/app.js"')
+  .replace('__ENTRY_FILES__', '["assets/app.js","assets/app.css"]')
   .replace('__BUILD_ID__', '"new"');
 
-function worker({ html = '<script src="./assets/app.js"></script>', networkResponse } = {}) {
+function worker({ html = '<link href="./assets/app.css"><script src="./assets/app.js"></script>', networkResponse } = {}) {
   const handlers = {};
   const stored = new Map();
   const deleted = [];
@@ -71,7 +71,7 @@ describe('PWA shell', () => {
   });
 
   test('a deployment race rejects the new installation without deleting the active cache', async () => {
-    const view = worker({ html: '<script src="./assets/other.js"></script>' });
+    const view = worker({ html: '<link href="./assets/other.css"><script src="./assets/app.js"></script>' });
     await expect(view.dispatch('install')).rejects.toThrow('Shell version mismatch');
     expect(view.deleted).toEqual(['avi-shell:/workspace/:new']);
     expect(view.lifecycle).toEqual([]);

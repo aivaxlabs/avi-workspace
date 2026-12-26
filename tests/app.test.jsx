@@ -426,3 +426,51 @@ describe('App connections and workspace lifecycle', () => {
     expect(betaSocket.sent.filter((request) => request.method === 'models:list')).toHaveLength(1);
   });
 });
+
+test('opens a pending child once on the correct server even when missing from the sidebar', async () => {
+  await saveConnection({ label: 'Alpha', serverUrl: 'http://localhost:18991', apiKey: 'key-1' });
+  await saveConnection({ label: 'Beta', serverUrl: 'http://localhost:18992', apiKey: 'key-2' });
+  FakeSocket.responder = (socket, method) => {
+    if (method === 'rpc:discover' && socket.url.endsWith('18992/rpc')) {
+      return { ...discoveryResult(), scope: 'global', methods: [...BASE_METHODS, 'sidebar:status'] };
+    }
+    if (method === 'sidebar:status') return {
+      inputPendingConversationIds: ['child'],
+      approvalPendingConversationIds: ['child'],
+    };
+    return standardResponder(socket, method);
+  };
+  await renderApp();
+  await waitForDom('pending child', '.pending-thread');
+  expect(document.querySelectorAll('.pending-thread')).toHaveLength(1);
+  const pending = document.querySelector('.pending-thread');
+  expect(pending.textContent).toContain('Beta');
+  expect(pending.textContent).toContain('localhost:18992');
+  expect(document.querySelector('.connection-card:last-child .connection-status').textContent).toContain('ms');
+  act(() => pending.click());
+  await waitForDom('child panel', '#aux-tab-permissions');
+  const stream = FakeSocket.instances.find((item) => item.url.endsWith('18992/rpc/conversations/streams/child'));
+  await act(async () => {
+    stream.message({ method: 'conversation:ready', params: {} });
+    await flush();
+  });
+  await waitForDom('child conversation', 'textarea');
+  expect(document.querySelector('#aux-tab-permissions').getAttribute('aria-selected')).toBe('true');
+  expect(FakeSocket.instances.some((item) => item.url.endsWith('18992/rpc/conversations/streams/child'))).toBe(true);
+  expect(FakeSocket.instances.find((item) => item.url.endsWith('18991/rpc')).readyState).toBe(3);
+});
+
+test('rejects a session whose key was changed in another tab during prefetch', async () => {
+  const saved = await saveConnection({ label: 'Local', serverUrl: 'http://localhost:18991', apiKey: 'key-1' });
+  const hold = deferred();
+  FakeSocket.responder = (socket, method) => method === 'models:list' ? hold.promise : standardResponder(socket, method);
+  await renderApp();
+  await waitForDom('online probe', '.connection-status.online');
+  await act(async () => { buttonByText('Open workspace').click(); await flush(); });
+  await saveConnection({ ...saved, apiKey: 'key-2' });
+  hold.resolve(standardResponder(null, 'models:list'));
+  await waitForDom('rejected stale session', '.error-banner');
+  expect(document.querySelector('.error-banner').textContent).toContain('saved connection changed');
+  expect(document.querySelector('.workspace')).toBeNull();
+  expect(FakeSocket.instances[0].readyState).toBe(3);
+});

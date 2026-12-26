@@ -30,11 +30,12 @@ export async function loadWorkspaceState(client, discovery, includeModels = fals
   return state;
 }
 
-export function pendingThreads(sidebar, conversations) {
+export function pendingThreads(sidebar, conversations, bots = []) {
   const pending = new Map();
   for (const id of sidebar?.inputPendingConversationIds ?? []) pending.set(id, 'Reply');
   for (const id of sidebar?.approvalPendingConversationIds ?? []) pending.set(id, 'Review');
   if (!pending.size) return [];
   const titles = new Map(conversations.map(({ id, title }) => [id, title]));
+  for (const bot of bots) titles.set(bot.conversationId, bot.name);
   return Array.from(pending, ([id, action]) => ({ id, action, title: titles.get(id) || 'Pending thread' }));
 }

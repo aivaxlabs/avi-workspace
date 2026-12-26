@@ -70,8 +70,12 @@ export async function saveConnection(input, indexedDB) {
   try {
     const transaction = database.transaction([STORE_NAME, SNAPSHOT_STORE], 'readwrite');
     const connections = transaction.objectStore(STORE_NAME);
-    const existing = input?.id ? await requestResult(connections.get(String(input.id))) : null;
+    const existing = input?.id != null ? await requestResult(connections.get(String(input.id))) : null;
     const record = sanitizeConnection(input, existing);
+    if (existing && existing.id !== record.id) {
+      connections.delete(existing.id);
+      transaction.objectStore(SNAPSHOT_STORE).delete(existing.id);
+    }
     connections.put(record);
     if (!sameAccount(existing, record)) transaction.objectStore(SNAPSHOT_STORE).delete(record.id);
     await transactionDone(transaction);
@@ -93,7 +97,7 @@ export async function deleteConnection(id, indexedDB) {
   }
 }
 
-function sameAccount(saved, connection) {
+export function sameAccount(saved, connection) {
   return Boolean(saved) && saved.serverUrl === connection.serverUrl && saved.apiKey === connection.apiKey;
 }
 

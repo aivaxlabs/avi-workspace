@@ -2,6 +2,17 @@
 
 ## [Canary]
 
+### Added
+
+- Connections checks saved instances every 15 seconds while visible. Cards show the latest RPC round trip and available models. A shared **Needs attention** list identifies the instance and host for each waiting thread. **Reply** and **Review** open the thread's Attention panel, including for bots and child threads outside the main list.
+
+### Changed
+
+- Connections, instance selection and dialogs use Avi Desktop’s Axion palette and compact controls, with larger targets on touch screens.
+- Enter an HTTPS base URL without `/rpc` for remote connections, including LAN and VPN. HTTP is limited to `localhost` and `127.0.0.1` in the form. Changing the URL requires entering the API key again.
+- Workspace loads the conversation screen on demand and labels saved sidebar data while connecting. The IndexedDB v4 upgrade keeps connections but drops old snapshots. New snapshots contain only selected sidebar metadata and are invalidated when the URL or key changes.
+- The PWA serves a versioned shell from cache first and caches optional renderer modules on demand. When **Update ready** appears, close all Workspace tabs and windows before reopening.
+
 ### Fixed
 
 - The composer no longer counts unchanged lines between separate file edits as additions and deletions.
@@ -11,7 +22,7 @@
 
 ### Removed
 
-- **Breaking:** the AIVAX Relay access path was removed because the public relay was retired. The AIVAX account login, device discovery, the saved account token, the `relay` connection field, the RelaySocket transport and the relay end-to-end script are gone, together with their tests. Remote access is now an HTTPS tunnel you run yourself at the root of its origin, or a direct loopback/LAN/VPN connection; both are entered as an ordinary `http:`/`https:` connection and need only the Avi API key. ORPC remains the transport for the Workspace and for the Desktop local RPC.
+- **Breaking:** the AIVAX Relay access path was removed because the public relay was retired. The AIVAX account login, device discovery, the saved account token, the `relay` connection field, the RelaySocket transport and the relay end-to-end script are gone, together with their tests. Use your own HTTPS tunnel at the origin root or a direct HTTPS endpoint and the Avi API key. HTTP is available for local loopback only. ORPC remains the transport for the Workspace and for the Desktop local RPC.
 
 ### Added
 

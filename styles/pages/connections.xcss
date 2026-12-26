@@ -1,91 +1,123 @@
 .connections-page {
-  height: 100%; overflow: auto; padding: calc(28px + env(safe-area-inset-top)) clamp(24px, 6vw, 96px) calc(48px + var(--safe-bottom)); background: --background-primary;
-  > * { max-width: 1080px; margin-left: auto; margin-right: auto; }
-  button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 16px; border-radius: 7px; }
-  button:not(.primary) { background: --background-secondary; }
-  button:not(:disabled):hover { filter: brightness(.92); }
-  > .connections-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-bottom: 24px; border-bottom: 1px solid --border-color;
-    > .wordmark { display: inline-flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 650; letter-spacing: -.5px;
-      > img { width: 32px; height: 32px; padding: 3px; border-radius: 7px; background: #fafafa; object-fit: contain; }
-      > span { color: --text-secondary; font-weight: 400; }
-    }
-    > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: --text-secondary; text-decoration: none; border-radius: 4px;
-      &:hover { color: --text-primary; }
-      &:focus-visible { outline: 2px solid --primary-color; outline-offset: 4px; }
-      > .ri-github-fill { font-size: 20px; }
-    }
-  }
-  > .connections-intro { margin-top: 52px; margin-bottom: 30px;
-    > h1 { margin: 0 0 10px; font-size: clamp(28px, 4vw, 42px); line-height: 1.15; letter-spacing: -1.4px; font-weight: 600; }
-    > p { margin: 0; color: --text-secondary; font-size: 16px; line-height: 1.6; }
-  }
-  > .connection-options { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid --border-color; border-radius: 14px; overflow: hidden; margin-bottom: 48px;
-    > .direct-connect { display: flex; flex-direction: column; align-items: flex-start; padding: 34px 32px; background: --background-secondary;
-      > i { font-size: 26px; color: --text-secondary; }
-      > h2 { margin: 20px 0 10px; font-size: 20px; font-weight: 550; letter-spacing: -.4px; }
-      > p { margin: 0 0 24px; max-width: 34ch; color: --text-secondary; line-height: 1.7; }
-      > button { margin-top: auto; border: 1px solid --border-color; background: --background-primary; }
-    }
-  }
-  > .connections-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px;
-    h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 20px; font-weight: 600; > span { padding: 2px 8px; border-radius: 5px; background: --background-secondary; color: --text-secondary; font-size: 12px; } }
-    p { margin: 0; color: --text-secondary; font-size: 13px; }
-    > button { flex-shrink: 0; }
-  }
-  > .connection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-  > .connections-revision { margin-top: 40px; color: --text-muted; font-size: --font-xs; text-align: center; }
-  > .modal-backdrop { max-width: none; }
-}
+  height: 100%;
+  overflow: auto;
+  padding: calc(18px + env(safe-area-inset-top)) clamp(16px, 5vw, 60px) calc(40px + var(--safe-bottom));
+  overflow-wrap: anywhere;
 
-.connection-card { min-width: 0; min-height: 230px; display: flex; flex-direction: column; padding: 22px; background: --background-secondary; border: 1px solid --border-color; border-radius: 10px;
-  > .connection-kind { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; color: --text-muted; font-size: 12px; > i { font-size: 19px; } }
-  > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-    > div { min-width: 0; }
-    > .connection-status { flex-shrink: 0; }
-    h2 { margin: 0 0 6px; font-size: --font-md; font-weight: 620; overflow-wrap: anywhere; }
-    code { display: block; max-width: min(210px, 100%); color: --text-secondary; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: --control-gap;
+    min-height: --control-height; min-width: --control-height; padding: 0 --control-padding-x; border-radius: --control-radius;
+    &:not(.primary) { background: --control-background; }
+    &[aria-label] { background: transparent; }
+    &:not(.primary):hover { background: --control-background-hover; }
+    &[aria-label^="Remove"]:hover { color: --danger-color; }
+    &:active:not(:disabled) { opacity: .75; }
+    > i { font-size: 18px; }
   }
-  > p { flex: 1; color: --text-secondary; font-size: --font-xs; line-height: 1.6; }
-  > footer { padding-top: 12px; }
-  > footer { display: flex; gap: 6px;
-    button { min-width: 34px; height: 34px; border-radius: 6px; background: transparent; }
-    button:hover { background: --item-hover; }
-    button.primary { margin-right: auto; padding: 0 12px; background: --primary-color; }
-    button.primary:hover { background: --primary-color; }
-    .danger-quiet { color: --danger-color; }
+  summary {
+    cursor: pointer; line-height: 24px; padding: 10px 0;
+    &:focus-visible { outline: 2px solid --primary-color; }
   }
-}
-.connection-status { display: inline-flex; align-items: center; gap: 6px; color: --text-secondary; font-size: 11px; text-transform: capitalize;
-  > i { width: 7px; height: 7px; border: 1px solid currentColor; border-radius: 50%; }
-  &.online { color: --success-color; } &.online > i { background: currentColor; }
-  &.offline { color: --danger-color; }
-  &.checking > i { animation: pulse 1s ease infinite; }
-}
-@keyframes pulse { 50% { opacity: .25; } }
-.empty-connections { grid-column: 1 / -1; min-height: 210px; display: grid; place-content: center; justify-items: center; padding: 32px; border: 1px dashed --border-color; border-radius: 10px; text-align: center;
-  > i { color: --text-muted; font-size: 28px; } h2 { margin: 16px 0 6px; font-size: --font-lg; } p { max-width: 390px; margin: 0; color: --text-secondary; }
-}
-.modal-backdrop { position: fixed; z-index: 40; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: rgb(0 0 0 / .58); }
-.connection-dialog { min-width: 0; width: min(480px, 100%); max-height: 100%; overflow: auto; padding: 22px; border: 1px solid --border-color; border-radius: 9px; background: --background-elevated; box-shadow: 0 22px 70px rgb(0 0 0 / .35);
-  > header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 20px; > div { min-width: 0; } h2 { margin: 0 0 4px; font-size: --font-xl; } p { margin: 0; color: --text-secondary; font-size: --font-xs; } button { flex: 0 0 34px; width: 34px; height: 34px; background: transparent; } }
-  > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-top: 14px; color: --text-secondary; font-size: --font-xs; input { min-width: 0; width: 100%; height: 38px; padding: 0 11px; border: 1px solid --border-color; border-radius: 6px; background: --background-primary; } }
-  > footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; button { height: 36px; padding: 0 14px; border-radius: 6px; background: --item-hover; } button.primary { background: --primary-color; } }
-}
-@media (max-width: 860px) {
-  .modal-backdrop { top: --app-offset-top; bottom: auto; height: --app-height; padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left)); }
-  .connection-dialog { > header button { flex-basis: 44px; width: 44px; height: 44px; } > label input { min-height: 44px; } > footer { flex-wrap: wrap; button { min-height: 44px; } } }
-}
-@media (max-width: 640px) {
-  .connections-page { padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + var(--safe-bottom));
-    > .connections-header { gap: 12px; padding-bottom: 16px; > .wordmark { font-size: 16px; gap: 6px; } }
-    > .connections-intro { margin-top: 32px; margin-bottom: 24px; > h1 { letter-spacing: -.8px; } }
-    > .connection-options { grid-template-columns: minmax(0, 1fr); margin-bottom: 32px;
-      > .direct-connect { padding: 26px 22px; > i { display: none; } > h2 { margin-top: 0; } }
+  h1, h2 { margin: 0; font-weight: 500; line-height: 1.25; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: --font-xl; }
+  p:not(.error-banner) { color: --text-secondary; line-height: 1.55; }
+  > .connection-content {
+    max-width: 900px; margin: auto;
+    &:has(.setup) { max-width: 620px; }
+    > .connections-header {
+      display: flex; align-items: center; justify-content: space-between;
+      > span { display: flex; gap: 10px; align-items: center; font-size: 17px; font-weight: 600; }
+      img { padding: 3px; border-radius: 7px; background: --background-inverse; @media (prefers-color-scheme: light) { background: --background-primary; } }
+      > a { display: grid; place-items: center; width: 44px; height: 44px; color: --text-secondary; font-size: 22px; text-decoration: none; }
     }
-    > .connections-list-heading { flex-wrap: wrap; }
-    > .connection-grid { grid-template-columns: minmax(0, 1fr); }
+    > .setup {
+      margin: clamp(38px, 10vh, 112px) 0 36px;
+      > p { margin: 8px 0 16px; font-size: --font-md; }
+      @media (max-width: 520px) { > button { width: 100%; } }
+    }
+    > .connections-title {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 36px 0 22px;
+      @media (max-width: 520px) { margin: 20px 0 14px; > button { padding: 0 10px; } }
+    }
+    > .attention-inbox {
+      margin-bottom: 24px;
+      > h2 { font-size: --font-md; margin-bottom: 8px; }
+      > div {
+        max-height: 38dvh; overflow: auto; padding: 4px;
+        > button.pending-thread {
+          display: flex; width: 100%; min-height: 52px; padding: 6px 10px; gap: 10px;
+          border-radius: 10px; background: transparent;
+          &:hover { background: --item-hover; }
+          > span {
+            display: grid; min-width: 0; flex: 1; text-align: left;
+            > strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            > small { color: --text-muted; font-size: --font-sm; white-space: normal; overflow-wrap: anywhere; }
+          }
+        }
+      }
+    }
+    > .connection-grid {
+      display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(355px, 100%), 1fr));
+      &:not(:empty) { margin-bottom: 32px; }
+    }
+    > .connection-help {
+      border-top: 1px solid --border-color; line-height: 1.6;
+      > summary { font-weight: 600; padding: 14px 0; }
+      > ol { color: --text-secondary; margin: 0 0 18px; padding-left: 22px; }
+      li { padding: 3px 0 3px 4px; }
+      code { color: --text-primary; font-size: .93em; user-select: all; }
+    }
+    > footer { margin-top: 24px; font: 12px var(--font-code); color: --text-muted; }
   }
-  .connection-card { min-height: 180px; padding: 16px; > footer { flex-wrap: wrap; button { min-width: 44px; min-height: 44px; } } }
-  .empty-connections { min-width: 0; padding: 30px 18px; p { max-width: 100%; } }
-  .connection-dialog { padding: 16px; border-radius: 14px; > header p { font-size: 13px; line-height: 1.5; } }
+}
+.update-ready { display: none; }
+html[data-update-ready] .update-ready { display: block; }
+.connection-card {
+  min-width: 0; display: flex; flex-direction: column; padding: 20px;
+  border-radius: 14px; border: 1px solid --border-color; background: --background-secondary;
+  > header {
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; justify-content: space-between;
+    > .connection-status {
+      display: flex; align-items: center; gap: 6px; text-transform: capitalize; font-size: 13px;
+      &.online { color: --success-color; }
+      &.offline { color: --danger-color; }
+      > span { font-variant-numeric: tabular-nums; text-transform: none; }
+    }
+  }
+  > code { color: --text-secondary; margin-top: 6px; font-size: 13px; }
+  > p { margin: 14px 0 0; font-size: 13px; }
+  > details > ul { max-height: 175px; overflow: auto; padding: 0 0 0 18px; margin: 0 0 12px; line-height: 1.8; }
+  > footer {
+    display: flex; align-items: center; flex-wrap: wrap; margin-top: auto; padding-top: 16px;
+    > button.primary { margin-right: auto; }
+    > button[aria-label] { padding: 0; color: --text-secondary; }
+  }
+  @media (max-width: 520px) { padding: 14px; }
+  @media (max-width: 380px) { > footer > button.primary { padding: 0 7px; font-size: 13px; } }
+}
+.modal-backdrop {
+  position: fixed; z-index: 40; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  place-items: center; padding: 20px; background: rgb(0 0 0 / .58);
+  @media (max-width: 860px) {
+    top: --app-offset-top; bottom: auto; height: --app-height;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  @media (max-width: 520px) { align-items: end; }
+}
+.connection-dialog {
+  width: min(456px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain;
+  padding: 22px; border-radius: 16px; border: 1px solid --border-color; background: --background-elevated;
+  > header { display: flex; align-items: center; justify-content: space-between; > button { padding: 0; } }
+  > label {
+    display: grid; gap: 7px; margin-top: 14px;
+    > input {
+      min-width: 0; width: 100%; height: --control-height; padding: 0 --control-padding-x;
+      border: 1px solid --field-edge; border-radius: --control-radius; background: --control-background;
+      &:focus { background: --background-elevated; outline: 2px solid --control-focus-ring; }
+    }
+  }
+  > p { font-size: 13px; }
+  > footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  @media (max-width: 520px) { padding: 16px 18px calc(18px + var(--safe-bottom)); border-radius: 18px 18px 0 0; }
 }

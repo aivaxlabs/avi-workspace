@@ -223,7 +223,8 @@ export function SidebarTagsDialog({ tags, onClose, onSave, busy = false, error =
 
 export function SidebarBotDialog({ bot = null, models = [], folders = [], busy = false, error = '', onClose, onSubmit }) {
   const [name, setName] = useState(bot?.name ?? '');
-  const [model, setModel] = useState(bot?.model ?? models[0]?.id ?? '');
+  const choices = models.filter((item) => item.routerMode !== 'fusion');
+  const [model, setModel] = useState(bot?.model ?? choices[0]?.id ?? '');
   const [workingFolder, setWorkingFolder] = useState(bot?.workingFolder ?? '');
   const [permissionMode, setPermissionMode] = useState(BOT_PERMISSIONS.some((option) => option.id === bot?.permissionMode) ? bot.permissionMode : 'approve_for_me');
   const [enabled, setEnabled] = useState(bot?.enabled ?? true);
@@ -243,7 +244,7 @@ export function SidebarBotDialog({ bot = null, models = [], folders = [], busy =
         </label>
         <label>Model
           <select value={model} onChange={(event) => setModel(event.currentTarget.value)}>
-            {models.map((item) => <option key={item.id} value={item.id}>{item.name ?? item.id}</option>)}
+            {choices.map((item) => <option key={item.id} value={item.id}>{item.name ?? item.id}</option>)}
           </select>
         </label>
         <label>Working folder

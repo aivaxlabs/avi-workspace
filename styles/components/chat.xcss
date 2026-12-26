@@ -60,7 +60,7 @@
     }
 
     a {
-      color: --primary-color;
+      color: --accent-text;
     }
 
     code {
@@ -784,7 +784,7 @@
     }
 
     > i {
-      color: --primary-color;
+      color: --accent-text;
     }
 
     &.paused > i,
@@ -918,7 +918,7 @@
           > strong { font-weight: 500; }
         }
 
-        > i { color: --primary-color; }
+        > i { color: --accent-text; }
       }
     }
 
@@ -1242,7 +1242,7 @@
   }
 
   &.steer-queue-strip .queue-strip-title {
-    color: --primary-color;
+    color: --accent-text;
   }
 
   .queue-list {

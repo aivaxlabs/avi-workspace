@@ -479,7 +479,7 @@ export function ConversationSidebar({
           : <div class="menu-empty">No tags yet</div>)}
         {onSaveTags && <MenuItem icon="ri-settings-3-line" onClick={() => { setMenu(null); setTagsDialogOpen(true); }}>Manage tags...</MenuItem>}
         {(onArchive || onDelete) && <MenuDivider />}
-        {onArchive && <MenuItem icon="ri-archive-line" onClick={() => { setMenu(null); runMenuAction(() => onArchive([item])); }}>Archive chat</MenuItem>}}
+        {onArchive && <MenuItem icon="ri-archive-line" onClick={() => { setMenu(null); runMenuAction(() => onArchive([item])); }}>Archive chat</MenuItem>}
         {onDelete && <MenuItem icon="ri-delete-bin-line" danger onClick={() => { setMenu(null); setPendingAction({ kind: 'delete-chat', item }); }}>Delete chat</MenuItem>}
       </>
     );
