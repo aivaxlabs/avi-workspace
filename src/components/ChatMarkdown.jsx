@@ -10,7 +10,6 @@ import remarkRehype from 'remark-rehype';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import { VFile } from 'vfile';
-import DOMPurify from 'dompurify';
 import { remarkAviDirectives } from '../lib/markdown-directives.js';
 import { ChatSecret } from './ChatSecret.jsx';
 
@@ -102,7 +101,10 @@ function AsyncVisualization({ source, displayMode, kind }) {
         let output;
         if (kind === 'mermaid') {
           if (/%%\s*\{|^\s*---|\b(?:click|href|https?|javascript|data):?|<\/?[a-z]/im.test(source)) throw new Error('Unsupported diagram content');
-          const { default: mermaid } = await import('mermaid');
+          const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([
+            import('mermaid'),
+            import('dompurify'),
+          ]);
           mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'neutral', htmlLabels: false, flowchart: { htmlLabels: false }, maxTextSize: 20_000, suppressErrorRendering: true });
           const rendered = await mermaid.render(`workspace-diagram-${id}`, source);
           const svg = DOMPurify.sanitize(rendered.svg, {

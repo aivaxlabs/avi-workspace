@@ -2,79 +2,128 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-const template = readFileSync(new URL('../src/service-worker.js', import.meta.url), 'utf8');
+const scope = 'https://example.test/workspace/';
+const template = readFileSync(new URL('../src/service-worker.js', import.meta.url), 'utf8')
+  .replace('__PRECACHE_ASSETS__', '["index.html","assets/app.js","assets/icons.woff2"]')
+  .replace('__OPTIONAL_CHUNKS__', '["assets/render.js"]')
+  .replace('__ENTRY_CHUNK__', '"assets/app.js"')
+  .replace('__BUILD_ID__', '"new"');
 
-function worker({ cachedResponse, networkResponse, offline = false } = {}) {
+function worker({ html = '<script src="./assets/app.js"></script>', networkResponse } = {}) {
   const handlers = {};
-  const cached = [];
+  const stored = new Map();
   const deleted = [];
   const requests = [];
   const lifecycle = [];
-  const cache = { addAll: async (urls) => cached.push(...urls), match: async (key) => cachedResponse === undefined ? `cached:${key}` : cachedResponse };
-  runInNewContext(template.replace('__PRECACHE_ASSETS__', '["index.html","assets/app.js"]').replace('__PRECACHE_NAME__', '"avi-shell:/workspace/:new"'), {
-    URL, Set, Promise, Response,
-    self: { registration: { scope: 'https://example.test/workspace/' }, skipWaiting: async () => lifecycle.push('skipWaiting'), clients: { claim: async () => lifecycle.push('claim') }, addEventListener: (name, handler) => { handlers[name] = handler; } },
-    caches: { open: async () => cache, keys: async () => ['avi-shell:/workspace/:old', 'avi-shell:/workspace/:new', 'other-app'], delete: async (key) => deleted.push(key) },
+  const cache = {
+    async addAll(requests) {
+      for (const { url } of requests) stored.set(url, new Response(url === scope ? html : url));
+    },
+    match: async (key) => stored.get(key),
+    put: async (key, value) => stored.set(key, value),
+  };
+  runInNewContext(template, {
+    URL, Set, Promise, Request, Response,
+    self: {
+      registration: { scope },
+      skipWaiting: async () => lifecycle.push('skipWaiting'),
+      clients: { claim: async () => lifecycle.push('claim') },
+      addEventListener: (name, handler) => { handlers[name] = handler; },
+    },
+    caches: {
+      open: async () => cache,
+      keys: async () => ['avi-shell:/workspace/:old', 'avi-shell:/workspace/:new', 'avi-shell:/another/:old', 'other-app'],
+      delete: async (key) => deleted.push(key),
+    },
     fetch: async (request, options) => {
       requests.push({ request, options });
-      if (offline) throw new Error('Offline');
-      return networkResponse ?? 'network';
+      if (!networkResponse) throw new Error('Offline');
+      return networkResponse;
     },
   });
-  return { handlers, cached, deleted, requests, lifecycle };
+
+  async function dispatch(type, request) {
+    let result;
+    const pending = [];
+    handlers[type]({
+      request,
+      waitUntil: (promise) => pending.push(promise),
+      respondWith: (promise) => { result = promise; },
+    });
+    const response = await result;
+    await Promise.all(pending);
+    return response;
+  }
+  const get = (path, mode = 'cors') => dispatch('fetch', { method: 'GET', mode, url: new URL(path, scope).href });
+  return { dispatch, get, stored, deleted, requests, lifecycle };
 }
 
 describe('PWA shell', () => {
-  test('precaches only explicit assets and cleans only its own older caches', async () => {
+  test('waits for existing clients before removing only obsolete caches for this scope', async () => {
     const view = worker();
-    let pending;
-    view.handlers.install({ waitUntil: (promise) => { pending = promise; } });
-    await pending;
-    expect(view.cached).toEqual(['https://example.test/workspace/', 'https://example.test/workspace/assets/app.js']);
-    expect(view.lifecycle).toEqual(['skipWaiting']);
-    view.handlers.activate({ waitUntil: (promise) => { pending = promise; } });
-    await pending;
+    await view.dispatch('install');
+    expect([...view.stored.keys()]).toEqual([scope, `${scope}assets/app.js`, `${scope}assets/icons.woff2`]);
+    expect(view.lifecycle).toEqual([]);
+    expect(view.deleted).toEqual([]);
+    await view.dispatch('activate');
     expect(view.deleted).toEqual(['avi-shell:/workspace/:old']);
-    expect(view.lifecycle).toEqual(['skipWaiting', 'claim']);
+    expect(view.lifecycle).toEqual(['claim']);
   });
 
-  test('fetches fresh HTML on navigation and falls back to the offline shell', async () => {
-    const request = { method: 'GET', mode: 'navigate', url: 'https://example.test/workspace/' };
-    const online = worker();
-    let response;
-    online.handlers.fetch({ request, respondWith: (promise) => { response = promise; } });
-    expect(await response).toBe('network');
-    expect(online.requests).toEqual([{ request, options: { cache: 'no-store' } }]);
-
-    const offline = worker({ offline: true });
-    offline.handlers.fetch({ request, respondWith: (promise) => { response = promise; } });
-    expect(await response).toBe('cached:https://example.test/workspace/');
+  test('a deployment race rejects the new installation without deleting the active cache', async () => {
+    const view = worker({ html: '<script src="./assets/other.js"></script>' });
+    await expect(view.dispatch('install')).rejects.toThrow('Shell version mismatch');
+    expect(view.deleted).toEqual(['avi-shell:/workspace/:new']);
+    expect(view.lifecycle).toEqual([]);
   });
 
-  test('ignores RPC, foreign requests and arbitrary files', async () => {
+  test('serves matching HTML, JavaScript and timestamped icons without a network round trip', async () => {
     const view = worker();
-    for (const url of ['https://example.test/rpc', 'https://remote.test/attachment', 'https://example.test/workspace/private.json']) {
-      let intercepted = false;
-      view.handlers.fetch({ request: { method: 'GET', mode: 'cors', url }, respondWith: () => { intercepted = true; } });
-      expect(intercepted).toBe(false);
+    await view.dispatch('install');
+    for (const path of ['./', 'index.html?launch']) {
+      expect(await view.get(path, 'navigate')).toBe(view.stored.get(scope));
+    }
+    expect(await (await view.get('assets/app.js')).text()).toBe(`${scope}assets/app.js`);
+    expect(await (await view.get('assets/icons.woff2?t=1234')).text()).toBe(`${scope}assets/icons.woff2`);
+    expect(view.requests).toHaveLength(0);
+  });
+
+  test('stores optional renderer modules only after use and reuses them on later requests', async () => {
+    const networkResponse = new Response('export default 1;', { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } });
+    const view = worker({ networkResponse });
+    await view.dispatch('install');
+    expect(await (await view.get('assets/render.js')).text()).toBe('export default 1;');
+    expect(await (await view.get('assets/render.js')).text()).toBe('export default 1;');
+    expect(view.requests).toHaveLength(1);
+    expect(view.requests[0].options.credentials).toBe('omit');
+  });
+
+  test('does not persist a missing chunk returned as HTML or an error', async () => {
+    for (const networkResponse of [new Response('HTML'), new Response('error', { status: 500, headers: { 'Content-Type': 'text/javascript' } })]) {
+      const view = worker({ networkResponse });
+      await view.get('assets/render.js');
+      expect(view.stored.size).toBe(0);
     }
   });
 
-  test('serves canonical cached HTML for offline index.html navigation too', async () => {
-    const view = worker({ offline: true });
-    let response;
-    view.handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://example.test/workspace/index.html' }, respondWith: (promise) => { response = promise; } });
-    expect(await response).toBe('cached:https://example.test/workspace/');
+  test('ignores RPC, foreign requests, unknown files, query parameters and writes', async () => {
+    const view = worker();
+    for (const url of ['/rpc', 'https://remote.test/attachment', 'private.json', 'assets/unknown.js', 'assets/render.js?token=123', 'assets/icons.woff2?t=1&x=2']) {
+      expect(await view.get(url)).toBeUndefined();
+    }
+    expect(await view.dispatch('fetch', { method: 'POST', url: `${scope}assets/app.js` })).toBeUndefined();
+    expect(view.requests).toHaveLength(0);
   });
 
   for (const source of ['cache', 'network']) {
     test(`removes redirect metadata from ${source} navigation responses without losing HTML or headers`, async () => {
-      const redirected = new Response('<!doctype html><title>Avi</title>', { status: 200, headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'self'" } });
+      const redirected = new Response('<!doctype html><title>Avi</title>', {
+        headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "default-src 'self'" },
+      });
       Object.defineProperty(redirected, 'redirected', { value: true });
-      const view = worker(source === 'cache' ? { cachedResponse: redirected, offline: true } : { networkResponse: redirected });
-      let pending;
-      view.handlers.fetch({ request: { method: 'GET', mode: 'navigate', url: 'https://example.test/workspace/' }, respondWith: (promise) => { pending = promise; } });
-      const response = await pending;
+      const view = worker({ networkResponse: redirected });
+      if (source === 'cache') view.stored.set(scope, redirected);
+      const response = await view.get('./', 'navigate');
       expect(response.redirected).toBe(false);
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toBe('text/html');

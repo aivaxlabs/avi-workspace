@@ -58,7 +58,11 @@ function createState(overrides = {}) {
     contextUsage: { tokens: 640, limit: 1000 },
     messages: [
       { id: 'u1', role: 'user', content: 'Change it' },
-      { id: 'a1', role: 'assistant', edits: [{ filePath: 'src/a.js', before: 'one\ntwo', after: 'one\nthree\nfour' }] },
+      {
+        id: 'a1',
+        role: 'assistant',
+        edits: [{ filePath: 'src/a.js', before: 'one\r\nkeep\r\ntwo\r\n', after: 'one\nthree\nkeep\nfour\n' }],
+      },
     ],
     queue: {
       steer: [{ id: 's1', content: 'Steering prompt' }],

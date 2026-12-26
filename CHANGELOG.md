@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- The composer no longer counts unchanged lines between separate file edits as additions and deletions.
 - File references and excerpts now render relative paths without requiring a `./` prefix; absolute paths and schemes remain rejected.
 
 ## [Unreleased]

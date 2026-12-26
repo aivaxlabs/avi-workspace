@@ -1,3 +1,22 @@
+import { diffLines } from 'diff';
+
+export function summarizeFileEdits(edits) {
+  const totals = { files: 0, additions: 0, deletions: 0 };
+  for (const { before, after } of edits) {
+    if (before === after) continue;
+    if (before !== null && typeof before !== 'string') continue;
+    const changes = diffLines(before ?? '', after, { stripTrailingCr: true });
+    if (!changes.some((change) => change.added || change.removed)) continue;
+
+    totals.files += 1;
+    for (const change of changes) {
+      if (change.added) totals.additions += change.count;
+      if (change.removed) totals.deletions += change.count;
+    }
+  }
+  return totals;
+}
+
 function compactNumber(value) {
   if (!Number.isFinite(value)) return '—';
   const [divisor, suffix] = value >= 1_000_000 ? [1_000_000, 'M'] : value >= 1_000 ? [1_000, 'K'] : [1, ''];

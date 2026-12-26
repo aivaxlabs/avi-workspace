@@ -4,6 +4,7 @@ import { useModalFocus } from '../lib/use-modal-focus.js';
 import { METHODS, supportsMethod } from '../rpc/contracts.js';
 import { moveQueueId, steerQueuedParams } from '../lib/queue-actions.js';
 import { PERMISSION_OPTIONS } from '../lib/permissions.js';
+import { summarizeFileEdits } from '../lib/thread-statistics.js';
 
 const BUILT_INS = [
   { name: 'stop', description: 'Stop the active run', method: METHODS.stop },
@@ -154,17 +155,7 @@ export function Composer({ client, state, models, lastModel, discovery, draftCac
         edits.set(edit.filePath, current ? { ...current, after: edit.after } : edit);
       }
     }
-    return [...edits.values()].reduce((result, edit) => {
-      const before = edit.before === null || edit.before === '' ? [] : String(edit.before).split(/\r?\n/);
-      const after = edit.after === '' ? [] : edit.after.split(/\r?\n/);
-      let start = 0;
-      while (start < before.length && start < after.length && before[start] === after[start]) start += 1;
-      let beforeEnd = before.length;
-      let afterEnd = after.length;
-      while (beforeEnd > start && afterEnd > start && before[beforeEnd - 1] === after[afterEnd - 1]) { beforeEnd -= 1; afterEnd -= 1; }
-      if (beforeEnd === start && afterEnd === start) return result;
-      return { files: result.files + 1, additions: result.additions + afterEnd - start, deletions: result.deletions + beforeEnd - start };
-    }, { files: 0, additions: 0, deletions: 0 });
+    return summarizeFileEdits(edits.values());
   }, [state.messages]);
   const agents = [...state.subagents, ...state.rubberDucks];
   const agentCounts = agents.reduce((counts, item) => {

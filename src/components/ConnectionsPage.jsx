@@ -1,112 +1,182 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { deleteConnection, listConnections, saveConnection } from '../storage/connections.js';
+import { normalizeServerUrl } from '../rpc/url.js';
+import { useCheckSchedule } from '../useInstanceChecks.js';
 
-const EMPTY_FORM = { label: '', serverUrl: 'http://127.0.0.1:18992', apiKey: '' };
-
-export function ConnectionsPage({ statuses, onEnter, onCheck, onCancelOpen, openingId = null }) {
-  const [connections, setConnections] = useState([]);
-  const [form, setForm] = useState(null);
+function ConnectionForm({ original, onClose, onSaved }) {
+  const ref = useRef(null);
   const [error, setError] = useState('');
-  const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-  const submitting = useRef(false);
-  const dialogRef = useRef(null);
-  const openerRef = useRef(null);
-
-  const refresh = () => listConnections().then(setConnections).catch((value) => setError(value.message));
-  useEffect(refresh, []);
-  useEffect(() => { connections.forEach(onCheck); }, [connections]);
+  const [url, setUrl] = useState(original.serverUrl ?? '');
+  const title = original.id != null ? 'Edit connection' : 'Add connection';
+  const changed = original.serverUrl && url.trim() !== original.serverUrl;
   useEffect(() => {
-    if (!form) return;
-    const frame = requestAnimationFrame(() => dialogRef.current?.querySelector(window.matchMedia('(pointer: coarse)').matches ? 'button' : 'input')?.focus({ preventScroll: true }));
-    return () => cancelAnimationFrame(frame);
-  }, [Boolean(form)]);
-
-  function openForm(value) {
-    openerRef.current = document.activeElement;
-    setFormError('');
-    setForm(value);
-  }
-
-  function closeForm() {
-    setFormError('');
-    setForm(null);
-    requestAnimationFrame(() => openerRef.current?.focus());
-  }
+    const target = window.matchMedia('(pointer: coarse)').matches ? 'button' : 'input';
+    ref.current.querySelector(target).focus({ preventScroll: true });
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
-    if (submitting.current) return;
-    submitting.current = true;
+    if (saving) return;
     setSaving(true);
-    setError('');
-    setFormError('');
+    const { label, serverUrl, apiKey } = event.currentTarget.elements;
     try {
-      await saveConnection(form);
-      closeForm();
-      await refresh();
-    } catch (value) {
-      setFormError(value.message);
-      if (value.message.includes('URL')) dialogRef.current?.querySelector('[name="serverUrl"]')?.focus();
-    } finally { submitting.current = false; setSaving(false); }
+      const endpoint = normalizeServerUrl(serverUrl.value);
+      const { protocol, hostname } = new URL(endpoint);
+      if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname)) {
+        throw new Error('Use an HTTPS tunnel URL for remote access. HTTP is only available on localhost.');
+      }
+      const key = apiKey.value || (!changed && original.apiKey) || '';
+      const saved = await saveConnection({ ...original, serverUrl: endpoint, label: label.value, apiKey: key });
+      onSaved(saved);
+    } catch (failure) {
+      setSaving(false);
+      setError(failure.message);
+      if (failure.message.includes('URL')) serverUrl.focus();
+    }
+  }
+
+  function handleKey(event) {
+    if (event.key === 'Escape' && !saving) return onClose();
+    if (event.key !== 'Tab') return;
+    const fields = [...ref.current.querySelectorAll('button:enabled, input:enabled')];
+    const start = event.shiftKey ? fields[0] : fields.at(-1);
+    if (document.activeElement !== start) return;
+    event.preventDefault();
+    (event.shiftKey ? fields.at(-1) : fields[0]).focus();
+  }
+
+  return <div class="modal-backdrop" onMouseDown={(event) => {
+    if (!saving && event.target === event.currentTarget) onClose();
+  }}>
+    <form ref={ref} class="connection-dialog" role="dialog" aria-modal="true" aria-label={title} onSubmit={submit} onKeyDown={handleKey}>
+      <header>
+        <h2>{title}</h2>
+        <button type="button" aria-label="Close" disabled={saving} onClick={onClose}><i class="ri-close-line" /></button>
+      </header>
+      <label>Name<input name="label" autocomplete="off" defaultValue={original.label} placeholder="Studio PC" /></label>
+      <label>Remote Avi URL<input name="serverUrl" inputMode="url" autocomplete="url" autoCapitalize="none" spellcheck={false} required value={url} onInput={(event) => setUrl(event.currentTarget.value)} placeholder="https://avi.example.com" /></label>
+      <label>API key<input name="apiKey" type="password" required={!original.apiKey || changed} autocomplete="off" autoCapitalize="none" spellcheck={false} enterKeyHint="go" placeholder={original.apiKey && !changed ? 'Leave blank to keep the saved key' : ''} /></label>
+      <p>Use a trusted device. This browser saves the key locally and sends it to the URL above when connecting.</p>
+      {error && <p class="error-banner" role="alert">{error}</p>}
+      <footer>
+        <button type="button" disabled={saving} onClick={onClose}>Cancel</button>
+        <button type="submit" disabled={saving} class="primary">{saving ? 'Saving...' : 'Save connection'}</button>
+      </footer>
+    </form>
+  </div>;
+}
+
+function Instance({ connection, health, openingId, onEnter, onCancelOpen, onCheck, onEdit, onRemove }) {
+  const { id, label, serverUrl } = connection;
+  const { status = 'checking', detail, latency, pending, models } = health ?? {};
+  const opening = openingId === id;
+  const busy = openingId !== null;
+  return <article class="connection-card">
+    <header>
+      <h2>{label}</h2>
+      <span class={`connection-status ${status}`} role="status">
+        <i aria-hidden="true" class={status === 'online' ? 'ri-signal-wifi-fill' : status === 'offline' ? 'ri-signal-wifi-off-line' : 'ri-time-line'} />
+        {status}
+        {Number.isFinite(latency) && <span title="Last RPC round trip">{Math.round(latency)} ms</span>}
+      </span>
+    </header>
+    <code title={serverUrl}>{serverUrl}</code>
+    <p>{detail || 'Checking connection…'}</p>
+    {models && <details>
+      <summary>{models.length} {models.length === 1 ? 'model' : 'models'}</summary>
+      <ul>{models.map((model) => <li key={model.id}>{model.name || model.id}</li>)}</ul>
+    </details>}
+    {pending?.map((item) => <button key={item.id} class="pending-thread" disabled={busy} onClick={() => onEnter(connection, item.id)}>
+      <i class={item.action === 'Review' ? 'ri-shield-keyhole-line' : 'ri-question-answer-line'} />
+      {item.action}<span>{item.title}</span><i class="ri-arrow-right-s-line" />
+    </button>)}
+    <footer>
+      <button class="primary" disabled={busy} onClick={() => onEnter(connection)}>{opening ? 'Opening...' : 'Open workspace'}</button>
+      {opening ? <button onClick={onCancelOpen}>Cancel</button> : <>
+        <button aria-label={`Check ${label}`} title="Check connection" disabled={busy || status === 'checking'} onClick={() => onCheck(connection)}><i class="ri-refresh-line" /></button>
+        <button aria-label={`Edit ${label}`} title="Edit connection" disabled={busy} onClick={() => onEdit(connection)}><i class="ri-pencil-line" /></button>
+        <button aria-label={`Remove ${label}`} title="Remove connection" disabled={busy} onClick={() => onRemove(connection)}><i class="ri-delete-bin-line" /></button>
+      </>}
+    </footer>
+  </article>;
+}
+
+export function ConnectionsPage({ statuses, onEnter, onCheck, onStop, onForget, onCancelOpen, openingId = null, openError }) {
+  const [connections, setConnections] = useState([]);
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState('');
+  const opener = useRef(null);
+  const refresh = () => listConnections().then(setConnections).catch((failure) => setError(failure.message));
+  useEffect(() => { refresh(); }, []);
+  useCheckSchedule(connections, openingId, onCheck, onStop);
+
+  function openForm(record) {
+    opener.current = document.activeElement;
+    setError('');
+    setForm(record);
+  }
+
+  function closeForm() {
+    setForm(null);
+    requestAnimationFrame(() => opener.current?.focus());
   }
 
   async function remove(connection) {
-    if (!confirm(`Remove “${connection.label}”? The remote Avi data will not be changed.`)) return;
-    try { await deleteConnection(connection.id); await refresh(); }
-    catch (value) { setError(value.message); }
+    if (!confirm(`Remove “${connection.label}” from this browser? Remote data will not change.`)) return;
+    try {
+      await deleteConnection(connection.id);
+      onForget?.(connection.id);
+      await refresh();
+    } catch (failure) {
+      setError(failure.message);
+    }
   }
 
+  const empty = connections.length === 0;
   return <main class="connections-page">
-    <header class="connections-header">
-      <span class="wordmark"><img src="avi.png" alt="" width="32" height="32" />Avi <span>Workspace</span></span>
-      <a href="https://github.com/aivaxlabs/avi-workspace" target="_blank" rel="noopener noreferrer"><i class="ri-github-fill" aria-hidden="true" /> GitHub <i class="ri-arrow-right-up-line" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span></a>
-    </header>
-    <div class="connections-intro"><h1>Your Avi, wherever you are.</h1><p>Connect to your devices and pick up where you left off.</p></div>
-    <section class="connection-options" aria-label="Connect your Avi">
-      <div class="direct-connect">
-        <i class="ri-computer-line" aria-hidden="true" /><h2>Connect directly</h2><p>Have an Avi URL and API key? Add your instance directly to this browser.</p>
-        <button onClick={() => openForm({ ...EMPTY_FORM })}><i class="ri-add-line" aria-hidden="true" /> Add connection</button>
-      </div>
-    </section>
-    <div class="connections-list-heading"><div><h2>Connections <span>{connections.length}</span></h2><p>Your saved instances.</p></div></div>
-    {error && <p class="error-banner" role="alert">{error}</p>}
-    <section class="connection-grid" aria-label="Configured Avi instances">
-      {connections.map((connection) => {
-        const status = statuses[connection.id] ?? { status: 'checking', detail: 'Checking...' };
-        return <article class="connection-card" key={connection.id}>
-          <div class="connection-kind"><i class="ri-computer-line" aria-hidden="true" /><span>Direct connection</span></div>
-          <header><div><h2>{connection.label}</h2><code title={connection.serverUrl}>{connection.serverUrl}</code></div><span class={`connection-status ${status.status}`}><i />{status.status}</span></header>
-          <p>{status.detail || (status.status === 'online' ? 'RPC API v1 available' : 'Remote instance unavailable')}</p>
-          <footer>
-            <button class="primary" disabled={status.status === 'offline' || openingId !== null} onClick={() => onEnter(connection)}>{openingId === connection.id ? 'Opening...' : 'Open workspace'}</button>
-            {openingId === connection.id && <button onClick={() => onCancelOpen?.()}>Cancel</button>}
-            <button aria-label={`Check ${connection.label}`} title="Check connection" disabled={status.status === 'checking' || openingId !== null} onClick={() => onCheck(connection)}><i class="ri-refresh-line" /></button>
-            <button aria-label={`Edit ${connection.label}`} title="Edit connection" onClick={() => openForm({ ...connection })}><i class="ri-pencil-line" /></button>
-            <button class="danger-quiet" aria-label={`Remove ${connection.label}`} title="Remove connection" onClick={() => remove(connection)}><i class="ri-delete-bin-line" /></button>
-          </footer>
-        </article>;
-      })}
-      {connections.length === 0 && <div class="empty-connections"><i class="ri-links-line" /><h2>No remote instances</h2><p>Add an Avi URL and API key to open your instance in this browser.</p></div>}
-    </section>
-    {import.meta.env.VITE_WORKSPACE_COMMIT && <footer class="connections-revision">{import.meta.env.VITE_WORKSPACE_COMMIT}</footer>}
-    {form && <div class="modal-backdrop" role="presentation" onKeyDown={(event) => {
-      if (event.key === 'Escape') return closeForm();
-      if (event.key !== 'Tab') return;
-      const controls = [...dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
-      const first = controls[0];
-      const last = controls.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }} onMouseDown={(event) => event.target === event.currentTarget && closeForm()}>
-      <form ref={dialogRef} class="connection-dialog" role="dialog" aria-modal="true" onSubmit={submit} aria-label={form.id ? 'Edit connection' : 'Add connection'}>
-        <header><div><h2>{form.id ? 'Edit connection' : 'Add connection'}</h2><p>The API key is stored in IndexedDB and sent only during the WebSocket handshake.</p></div><button type="button" aria-label="Close" onClick={closeForm}><i class="ri-close-line" /></button></header>
-        <label>Name<input name="label" autoComplete="off" value={form.label} onInput={(event) => setForm({ ...form, label: event.currentTarget.value })} placeholder="Development Avi" /></label>
-        <label>Remote Avi URL<input inputMode="url" name="serverUrl" autoComplete="url" autoCapitalize="none" spellcheck={false} required aria-invalid={formError.includes('URL') || undefined} aria-describedby={formError ? 'connection-form-error' : undefined} value={form.serverUrl} onInput={(event) => setForm({ ...form, serverUrl: event.currentTarget.value })} placeholder="http://127.0.0.1:18992" /></label>
-        <label>API key<input required type="password" name="apiKey" autoCapitalize="none" spellcheck={false} enterKeyHint="go" aria-describedby={formError ? 'connection-form-error' : undefined} value={form.apiKey} onInput={(event) => setForm({ ...form, apiKey: event.currentTarget.value })} autocomplete="off" /></label>
-        {formError && <p id="connection-form-error" class="error-banner" role="alert">{formError}</p>}
-        <footer><button type="button" onClick={closeForm}>Cancel</button><button type="submit" class="primary" disabled={saving}>{saving ? 'Saving...' : 'Save connection'}</button></footer>
-      </form>
-    </div>}
+    <div class="connection-content" inert={form ? '' : undefined}>
+      <header class="connections-header">
+        <span><img src="avi.png" alt="" width="30" height="30" />Avi Workspace</span>
+        <a href="https://github.com/aivaxlabs/avi-workspace" target="_blank" rel="noopener noreferrer" aria-label="Avi Workspace on GitHub"><i class="ri-github-fill" /></a>
+      </header>
+      <p class="update-ready" role="status">Update ready. Finish your work, close all Workspace tabs and windows, then reopen.</p>
+      <section class={empty ? 'setup' : 'connections-title'}>
+        <h1>{empty ? 'Connect to Avi Desktop' : 'Connections'}</h1>
+        {empty && <p>Open your threads and bots here with your tunnel URL and Avi API key.</p>}
+        <button class="primary" disabled={openingId !== null} onClick={() => openForm({})}><i class="ri-add-line" />Add connection</button>
+      </section>
+      {(error || openError) && <p role="alert" class="error-banner">{error || openError}</p>}
+      <section class="connection-grid" aria-label="Configured Avi instances">
+        {connections.map((connection) => <Instance key={connection.id}
+          connection={connection}
+          health={statuses[connection.id]}
+          openingId={openingId}
+          onEnter={onEnter}
+          onCancelOpen={onCancelOpen}
+          onCheck={onCheck}
+          onEdit={openForm}
+          onRemove={remove}
+        />)}
+      </section>
+      <details class="connection-help" open={empty}>
+        <summary>Set up your tunnel</summary>
+        <ol>
+          <li>Enable remote access in Avi Desktop and allow <code>{window.location.origin}</code> as a browser origin.</li>
+          <li>Point your HTTPS tunnel at Avi’s RPC server. Forward WebSocket upgrades and subprotocols at the root.</li>
+          <li>Enter the tunnel URL without <code>/rpc</code>. On the same machine, you can use <code>http://127.0.0.1:18992</code>.</li>
+        </ol>
+      </details>
+      <details class="connection-help">
+        <summary>Install Avi Workspace</summary>
+        <p>On iPhone or iPad, use Share → Add to Home Screen in Safari. In Chrome, choose Install app or Add to Home screen from the menu. Chats need a live connection to Avi.</p>
+      </details>
+      {import.meta.env.VITE_WORKSPACE_COMMIT && <footer>{import.meta.env.VITE_WORKSPACE_COMMIT}</footer>}
+    </div>
+    {form && <ConnectionForm original={form} onClose={closeForm} onSaved={(saved) => {
+      if (form.serverUrl !== saved.serverUrl || form.apiKey !== saved.apiKey) onForget?.(form.id);
+      closeForm();
+      refresh();
+    }} />}
   </main>;
 }

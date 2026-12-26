@@ -10,6 +10,37 @@ process.chdir(realpathSync.native(process.cwd()));
 const buildId = randomBytes(6).toString('hex');
 const commitSuffix = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim().slice(-7);
 
+function shellAssets(bundle) {
+  const shell = new Set([
+    'index.html',
+    'avi.png',
+    'manifest.webmanifest',
+    'icons/icon-192.png',
+    'icons/icon-512.png',
+    'icons/maskable-512.png',
+    'icons/apple-touch-icon.png',
+  ]);
+  const chunks = Object.values(bundle).filter((asset) => asset.type === 'chunk');
+
+  function includeChunk(chunk) {
+    if (shell.has(chunk.fileName)) return;
+    shell.add(chunk.fileName);
+    for (const dependency of chunk.imports) includeChunk(bundle[dependency]);
+  }
+
+  // 2026-12-26: Local screens must open offline even when lazy. Optional library imports stay on demand.
+  for (const chunk of chunks) {
+    const hasScreen = chunk.moduleIds.some((id) => id.includes('/src/components/') && !id.includes('/node_modules/'));
+    if (chunk.isEntry || hasScreen) includeChunk(chunk);
+  }
+  for (const name of Object.keys(bundle)) {
+    if (name.endsWith('.css') || name.endsWith('.woff2')) shell.add(name);
+  }
+  const optional = chunks.map((chunk) => chunk.fileName).filter((name) => !shell.has(name));
+  const entry = chunks.find((chunk) => chunk.isEntry).fileName;
+  return { shell: [...shell], optional, entry };
+}
+
 export default defineConfig({
   base: './',
   define: { 'import.meta.env.VITE_WORKSPACE_COMMIT': JSON.stringify(commitSuffix) },
@@ -20,10 +51,13 @@ export default defineConfig({
       apply: 'build',
       enforce: 'post',
       generateBundle(_options, bundle) {
-        const publicAssets = ['avi.png', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
-        const assets = [...Object.keys(bundle).filter((name) => !name.endsWith('.map')), ...publicAssets];
+        const { shell, optional, entry } = shellAssets(bundle);
         const template = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8');
-        const source = template.replace('__PRECACHE_ASSETS__', JSON.stringify(assets)).replace('__PRECACHE_NAME__', '`avi-shell:${new URL(self.registration.scope).pathname}:' + buildId + '`');
+        const source = template
+          .replace('__PRECACHE_ASSETS__', JSON.stringify(shell))
+          .replace('__OPTIONAL_CHUNKS__', JSON.stringify(optional))
+          .replace('__ENTRY_CHUNK__', JSON.stringify(entry))
+          .replace('__BUILD_ID__', JSON.stringify(buildId));
         this.emitFile({ type: 'asset', fileName: 'sw.js', source });
       },
     },
@@ -36,12 +70,5 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    rollupOptions: {
-      output: {
-        entryFileNames: `assets/[name]-[hash]-${buildId}.js`,
-        chunkFileNames: `assets/[name]-[hash]-${buildId}.js`,
-        assetFileNames: `assets/[name]-[hash]-${buildId}[extname]`,
-      },
-    },
   },
 });
